@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Data, Habit, Item } from '../types';
-import { alarms, nextUp } from './remind';
+import { alarms, alertLabel, nextUp } from './remind';
 
 const NOW = new Date(2026, 11, 24, 9, 0); // a Thursday
 const item = (x: Partial<Item>): Item => ({ id: 'i', kind: 'event', title: 'دكتور الأسنان', date: '2026-12-24', time: '17:00', order: 0, ...x });
@@ -26,6 +26,24 @@ describe('alarms', () => {
     const items = [item({ time: '09:05' }), item({ kind: 'task', doneOn: '2026-12-24' }), item({ time: undefined }),
       item({ repeat: { every: 'day' }, skip: ['2026-12-24'], doneDays: ['2026-12-25'] })];
     expect(alarms(plan({ items }), NOW)[0].at).toBe(at(2026, 11, 26, 16, 50));
+  });
+  it('follows the reminders an item has of its own', () => {
+    const mine = (x: Partial<Item>, ahead?: number) => alarms(plan({ items: [item(x)] }), NOW, ahead).map((a) => [a.id, a.at, a.body]);
+    expect(mine({ alerts: [60, 0, 60] })).toEqual([
+      ['i/60:2026-12-24', at(2026, 11, 24, 16, 0), 'بعد ساعة، الساعة ٥ م'], ['i/0:2026-12-24', at(2026, 11, 24, 17, 0), 'هلق وقته']]);
+    expect(mine({ alerts: [] })).toEqual([]);
+    expect(mine({ date: '2026-12-26', alerts: [1440, 2880, 90] }).map((a) => a[2])).toEqual(['بعد يومين، الساعة ٥ م', 'بكرا، الساعة ٥ م', 'بعد ساعة و٣٠ د، الساعة ٥ م']);
+    expect(mine({ date: '2027-01-28', alerts: [10080] })).toEqual([['i/10080:2027-01-28', at(2027, 0, 21, 17, 0), 'بعد أسبوع، الساعة ٥ م']]); // past the 30 days, rings inside them
+    expect(mine({ date: '2027-02-08', alerts: [10080] })).toEqual([]);
+  });
+  it('counts from nine in the morning when there is no hour', () => {
+    const day = (alerts?: number[]) => alarms(plan({ items: [item({ time: undefined, date: '2026-12-27', alerts })] }), NOW).map((a) => [a.at, a.body]);
+    expect(day()).toEqual([]);
+    expect(day([0, 720, 1440, 2880])).toEqual([[at(2026, 11, 25, 9, 0), 'بعد يومين'], [at(2026, 11, 26, 9, 0), 'بكرا'], [at(2026, 11, 26, 21, 0), 'بكرا'], [at(2026, 11, 27, 9, 0), 'اليوم']]);
+  });
+  it('names them', () => {
+    expect([0, 5, 60, 120, 1440, 2880, 10080].map((m) => alertLabel(m, true))).toEqual(['بوقته', 'قبل ٥ دقايق', 'قبل ساعة', 'قبل ساعتين', 'قبل بيوم', 'قبل بيومين', 'قبل بأسبوع']);
+    expect([0, 720, 1440, 10080].map((m) => alertLabel(m, false))).toEqual(['بنفس اليوم، ٩ ص', 'قبل بيوم، ٩ م', 'قبل بيوم، ٩ ص', 'قبل بأسبوع، ٩ ص']);
   });
   it('reminds of a habit on its days until it is done', () => {
     const list = alarms(plan({ habits: [habit({ days: [4, 5] })], logs: { h: { '2026-12-24': 1 } } }), NOW);

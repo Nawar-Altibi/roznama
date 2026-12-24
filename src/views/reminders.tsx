@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { num } from '../lib/dates';
-import { alarms, nextUp } from '../lib/remind';
+import { alarms, alertLabel, alertsOf, nextUp } from '../lib/remind';
 import { onPhone } from '../native';
 import type { PhoneStatus } from '../phone';
 import { tryOne } from '../remind';
-import { toast, useStore } from '../store';
+import { openSheet, toast, useStore } from '../store';
+import type { Item } from '../types';
 import { Choice, Field } from '../ui';
 
 const phone = () => import('../phone');
@@ -64,5 +67,61 @@ export function ReminderSettings() {
         </>
       )}
     </section>
+  );
+}
+
+/* ---------- one item's own reminders ---------- */
+
+const HOUR = 60;
+const DAY = 24 * HOUR;
+const TIMED = [0, 5, 10, 15, 30, HOUR, 2 * HOUR, DAY, 2 * DAY, 7 * DAY];
+const UNTIMED = [0, DAY / 2, DAY, 2 * DAY, 7 * DAY]; // from nine in the morning: that day, the evening before, …
+const MOST = 4 * 7 * DAY;
+
+/** When this one rings, as many times as wanted. Untouched, it follows the general setting. */
+export function AlertPick({ item, onChange }: { item: Item; onChange: (alerts: number[] | undefined) => void }) {
+  const { remind, lead } = useStore((s) => s.settings);
+  const [custom, setCustom] = useState(false);
+  const timed = !!item.time;
+  const list = alertsOf(item, lead);
+  const add = (min: number) => onChange([...new Set([...list, min])].sort((a, b) => a - b));
+  const own = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const min = Number(f.get('n')) * Number(f.get('unit'));
+    if (!Number.isInteger(min) || min < 1) return;
+    if (min > MOST) { toast(`أبعد شي ${num(4)} أسابيع.`); return; }
+    add(min);
+    setCustom(false);
+  };
+  return (
+    <Field label="التذكير" group>
+      <div className="chips">
+        {list.map((min) => (
+          <span key={min} className="chip told">{alertLabel(min, timed)}{!item.alerts && <small>العادي</small>}
+            <button type="button" aria-label={`شيل التذكير: ${alertLabel(min, timed)}`} onClick={() => onChange(list.filter((x) => x !== min))}><X /></button>
+          </span>
+        ))}
+        {!list.length && <span className="muted">بلا تذكير.</span>}
+        <select className="chip pick" aria-label="ضيف تذكير" value="" onChange={(e) => { if (e.target.value === 'own') setCustom(true); else add(Number(e.target.value)); }}>
+          <option value="" disabled>+ ضيف تذكير</option>
+          {(timed ? TIMED : UNTIMED).filter((m) => !list.includes(m)).map((m) => <option key={m} value={m}>{alertLabel(m, timed)}</option>)}
+          <option value="own">وقت تاني…</option>
+        </select>
+        {item.alerts && timed && !item.google && <button type="button" className="link small" onClick={() => onChange(undefined)}>رجّعه للعادي</button>}
+      </div>
+      {custom && (
+        <form className="chips" onSubmit={own}>
+          <span className="muted">قبل</span>
+          <input className="input few" name="n" type="number" inputMode="numeric" min={1} max={999} required autoFocus aria-label="كم" />
+          <select className="input few" name="unit" aria-label="دقايق أو ساعات أو أيام" defaultValue={timed ? 1 : DAY}>
+            {timed && <option value={1}>دقيقة</option>}{timed && <option value={HOUR}>ساعة</option>}<option value={DAY}>يوم</option><option value={7 * DAY}>أسبوع</option>
+          </select>
+          <button className="btn small">ضيف</button>
+          <button type="button" className="btn small quiet" onClick={() => setCustom(false)}>لا</button>
+        </form>
+      )}
+      {!remind && list.length > 0 && <p className="muted">التذكيرات مطفية على هالجهاز. <Link to="/settings" onClick={() => openSheet(null)}>شغّلها من الإعدادات</Link></p>}
+    </Field>
   );
 }

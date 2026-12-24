@@ -9,6 +9,7 @@ import { repeatText } from '../quick-add';
 import { GoalSheet } from './plan';
 import { HabitSheet } from './habits';
 import { Photos } from './photos';
+import { AlertPick } from './reminders';
 import { MOODS } from './today';
 
 export function Sheets() {
@@ -81,6 +82,7 @@ function ItemSheet({ id, on, onClose }: { id: string; on?: ISO; onClose: () => v
           </select>
         </Field>
       </div>
+      {item.date && <AlertPick item={item} onChange={(alerts) => set({ alerts })} />}
       <Field label="بتتكرر؟" group>
         <Choice label="التكرار" value={mode} onChange={setRepeat} options={[['none', 'لأ'], ['day', 'يومي'], ['week', 'أسبوعي'], ['month', 'شهري'], ['year', 'سنوي']]} />
         {item.repeat?.every === 'week' && <DayToggles value={item.repeat.days ?? [weekday(item.date!)]} onChange={(days) => { if (days.length) set({ repeat: { every: 'week', days } }); }} />}

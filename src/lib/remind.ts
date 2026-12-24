@@ -1,5 +1,5 @@
-import type { Data } from '../types';
-import { addDays, count, fmtTime, num, toISO, toMinutes } from './dates';
+import type { Data, Item } from '../types';
+import { addDays, count, fmtLength, fmtTime, fromMinutes, num, toISO, toMinutes } from './dates';
 import { habitDue, habitMet, isDone, itemsOn, streak } from './plan';
 
 /** One notification, and the moment it is due (epoch milliseconds). */
@@ -12,8 +12,34 @@ const MOST = 300;
 
 type Plan = Pick<Data, 'items' | 'projects' | 'habits' | 'logs'> & { settings: Partial<Data['settings']> };
 
-const before = (min: number) =>
-  min === 60 ? 'بعد ساعة' : `بعد ${count(min, 'دقيقة', 'دقيقتين', 'دقايق')}`;
+const DAY = 24 * 60;
+/** Something with no hour counts from here. */
+const NINE = 9 * 60;
+
+/** The reminders an item really has. The general setting is only for what has an hour, and not for Google's: that one rings already. */
+export const alertsOf = (i: Item, lead: number): number[] => [...new Set(i.alerts ?? (i.time && !i.google ? [lead] : []))].sort((a, b) => a - b);
+
+const length = (min: number): string =>
+  min % (7 * DAY) === 0 ? count(min / (7 * DAY), 'أسبوع', 'أسبوعين', 'أسابيع')
+  : min % DAY === 0 ? count(min / DAY, 'يوم', 'يومين', 'أيام')
+  : fmtLength(min);
+
+/** Which day an item with no hour rings, and when: «٩ ص» the day before is one day back. */
+const back = (min: number) => ({ days: Math.ceil(Math.max(0, min - NINE) / DAY), time: fromMinutes((((NINE - min) % DAY) + DAY) % DAY) });
+
+/** «قبل ١٠ دقايق», «قبل بيوم»; with no hour also the hour it rings: «بنفس اليوم، ٩ ص». */
+export function alertLabel(min: number, timed: boolean): string {
+  if (timed) return !min ? 'بوقته' : `قبل ${min % DAY ? '' : 'ب'}${length(min)}`;
+  const { days, time } = back(min);
+  return `${days ? `قبل ب${length(days * DAY)}` : 'بنفس اليوم'}، ${fmtTime(time)}`;
+}
+
+/** What the notification says about how far it is. */
+function away(min: number, time?: string): string {
+  const days = time ? (min % DAY ? 0 : min / DAY) : back(min).days;
+  const when = days === 1 ? 'بكرا' : days ? `بعد ${length(days * DAY)}` : !time ? 'اليوم' : min ? `بعد ${length(min)}` : '';
+  return !when ? 'هلق وقته' : time ? `${when}، الساعة ${fmtTime(time)}` : when;
+}
 
 /** Everything still to ring after `now`, soonest first. */
 export function alarms(d: Plan, now: Date, ahead = AHEAD): Alarm[] {
@@ -21,18 +47,20 @@ export function alarms(d: Plan, now: Date, ahead = AHEAD): Alarm[] {
   const lead = d.settings.lead ?? 10;
   const morning = d.settings.morning;
   const out: Alarm[] = [];
-  for (let n = 0; n <= ahead; n++) {
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead + 1).getTime();
+  // Something further off can still ring inside these days: «قبل بأسبوع».
+  const reach = Math.ceil(Math.max(0, ...d.items.flatMap((i) => i.alerts ?? [])) / DAY);
+  for (let n = 0; n <= ahead + reach; n++) {
     const day = addDays(today, n);
     const [y, m, dd] = day.split('-').map(Number);
     // Built from the clock time, so it stays right across a daylight-saving change.
     const push = (id: string, minutes: number, title: string, body: string) => {
       const at = new Date(y, m - 1, dd, 0, minutes).getTime();
-      if (at > now.getTime()) out.push({ id: `${id}:${day}`, at, title, body });
+      if (at > now.getTime() && at < end) out.push({ id: `${id}:${day}`, at, title, body });
     };
     const open = itemsOn(d.items, day).filter((i) => !isDone(i, day));
     for (const i of open) {
-      if (!i.time) continue;
-      push(i.id, toMinutes(i.time) - lead, i.title, lead ? `${before(lead)}، الساعة ${fmtTime(i.time)}` : 'هلق وقته');
+      for (const min of alertsOf(i, lead)) push(i.alerts ? `${i.id}/${min}` : i.id, (i.time ? toMinutes(i.time) : NINE) - min, i.title, away(min, i.time));
     }
     for (const h of d.habits) {
       if (!h.at || !habitDue(h, day) || habitMet(h, d.logs, day)) continue;
