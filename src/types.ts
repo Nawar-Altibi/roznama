@@ -30,6 +30,8 @@ export interface Item {
   /** When to be reminded, in minutes before (before 9 in the morning if it has no hour).
       Missing: the general setting. Empty: never. */
   alerts?: number[];
+  /** Shown as a pad of days left. */
+  countdown?: boolean;
   /** Comes from Google's calendar: the key of the event there. The rest of the row is what was added to it here. */
   google?: string;
   order: number;

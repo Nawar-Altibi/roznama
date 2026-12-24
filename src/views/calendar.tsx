@@ -12,9 +12,9 @@ import { openSheet, toast, useStore, useUi } from '../store';
 import { areaColor, Focus, Head, Pager, Progress, Row, useArea, useMedia, useToday, WIDE } from '../ui';
 import { QuickAdd } from '../quick-add';
 
-const TimeTabs = () => (
+export const TimeTabs = () => (
   <nav className="subnav" aria-label="الروزنامة">
-    <NavLink to="/week">الأسبوع</NavLink><NavLink to="/month">الشهر</NavLink><NavLink to="/year">السنة</NavLink>
+    <NavLink to="/week">الأسبوع</NavLink><NavLink to="/month">الشهر</NavLink><NavLink to="/year">السنة</NavLink><NavLink to="/countdowns">العدّ</NavLink>
   </nav>
 );
 

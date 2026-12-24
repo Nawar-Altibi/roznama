@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarRange, Flame, Folder, Grid3x3, Inbox, Plus, Search as SearchIcon, Settings as Gear, StickyNote, Target } from 'lucide-react';
+import { CalendarDays, CalendarRange, Flame, Folder, Grid3x3, Hourglass, Inbox, Plus, Search as SearchIcon, Settings as Gear, StickyNote, Target } from 'lucide-react';
 import { useEffect } from 'react';
 import { HashRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { num } from './lib/dates';
@@ -10,6 +10,7 @@ import { Capture } from './quick-add';
 import { Search } from './search';
 import { Today } from './views/today';
 import { Month, Week, Year } from './views/calendar';
+import { Countdowns } from './views/countdowns';
 import { Goals, ProjectPage, Projects, Tasks } from './views/plan';
 import { Habits } from './views/habits';
 import { SyncMark } from './views/account';
@@ -32,6 +33,7 @@ function Rail() {
         <NavLink to="/week"><CalendarDays aria-hidden />الأسبوع</NavLink>
         <NavLink to="/month"><Grid3x3 aria-hidden />الشهر</NavLink>
         <NavLink to="/year"><CalendarRange aria-hidden />السنة</NavLink>
+        <NavLink to="/countdowns"><Hourglass aria-hidden />العدّ التنازلي</NavLink>
       </div>
       <div>
         <NavLink to="/tasks"><Inbox aria-hidden />المهام{waiting > 0 && <span className="badge" aria-label={`${waiting} بدها ترتيب`}>{num(waiting)}</span>}</NavLink>
@@ -53,7 +55,7 @@ function Tabs() {
   return (
     <nav className="tabs" aria-label="القائمة">
       <NavLink to="/" end className={on('/day') || undefined}><StickyNote aria-hidden />اليوم</NavLink>
-      <NavLink to="/week" className={on('/week', '/month', '/year')}><CalendarDays aria-hidden />الروزنامة</NavLink>
+      <NavLink to="/week" className={on('/week', '/month', '/year', '/countdowns')}><CalendarDays aria-hidden />الروزنامة</NavLink>
       <button className="tab-add" onClick={capture} aria-label="ضيف شي جديد"><Plus aria-hidden /></button>
       <NavLink to="/tasks" className={on('/tasks', '/projects', '/goals')}><Target aria-hidden />الخطة</NavLink>
       <NavLink to="/habits"><Flame aria-hidden />العادات</NavLink>
@@ -121,6 +123,7 @@ export function App() {
           <Route path="/week" element={<Week />} />
           <Route path="/month/:month?" element={<Month />} />
           <Route path="/year/:year?" element={<Year />} />
+          <Route path="/countdowns" element={<Countdowns />} />
           <Route path="/tasks" element={<Tasks />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/projects/:id" element={<ProjectPage />} />

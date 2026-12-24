@@ -8,6 +8,7 @@ import { openSheet, undoable, useStore, useUi } from '../store';
 import { areaColor, Empty, Head, Pager, Row, useArea, useMedia, useToday, WIDE } from '../ui';
 import { Pad } from '../leaf';
 import { QuickAdd } from '../quick-add';
+import { CountStrip } from './countdowns';
 import { HabitLine } from './habits';
 import { Picture } from './photos';
 
@@ -58,10 +59,12 @@ export function Today() {
           onNow={() => go('/')} isNow={isToday} nowLabel="اليوم"
         />
         {isToday && !closed && <button className="btn quiet close-day" onClick={() => openSheet({ type: 'close-day', on: iso })}>خلّص اليوم</button>}
+        {wide && isToday && <CountStrip />}
       </aside>
 
       <section className="today-main">
         <Head title={headline} sub={isToday ? undefined : fmtFull(iso)} />
+        {!wide && isToday && <CountStrip />}
 
         {closed ? <Closed iso={iso} /> : (
           <>

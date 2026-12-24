@@ -365,6 +365,8 @@ dialog::backdrop { background: var(--veil); }
   .row-acts, .pull, .row-del { opacity: 0; transition: opacity 120ms; }
   .row:is(:hover, :focus-within) :is(.row-acts, .pull, .row-del) { opacity: 1; }
   .row-del:hover { color: var(--rose-ink); }
+  .counts .shot-x { opacity: 0; transition: opacity 120ms; }
+  .counts li:is(:hover, :focus-within) .shot-x { opacity: 1; }
   .add-shot:hover { background: var(--hover); }
   .viewer .icon-btn:not(:disabled):hover { background: #ffffff26; }
 }

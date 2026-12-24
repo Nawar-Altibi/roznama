@@ -1,10 +1,10 @@
 import { CalendarDays, Clock, Flag, Folder, Hourglass, Plus, Repeat2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { Item, Repeat } from './types';
+import type { ISO, Item, Repeat } from './types';
 import { DAYS_SHORT, fmtDay, fmtLength, fmtNear, fmtTime } from './lib/dates';
 import { parseQuick } from './lib/parse';
 import { toast, useStore, useUi } from './store';
-import { Choice, useToday } from './ui';
+import { Choice, MiniMonth, useToday } from './ui';
 
 export const repeatText = (r: Repeat): string =>
   r.every === 'day' ? 'كل يوم'
@@ -12,7 +12,7 @@ export const repeatText = (r: Repeat): string =>
   : r.every === 'year' ? 'كل سنة'
   : r.days?.length ? `كل ${r.days.map((d) => DAYS_SHORT[d]).join(' و')}` : 'كل أسبوع';
 
-type Defaults = Partial<Pick<Item, 'date' | 'week' | 'time' | 'projectId' | 'goalId' | 'star'>>;
+type Defaults = Partial<Pick<Item, 'date' | 'week' | 'time' | 'projectId' | 'goalId' | 'star' | 'countdown'>>;
 
 /** One line that understands dates, times and repeats. Used everywhere something is added. */
 export function QuickAdd({ defaults = {}, placeholder = 'ضيف مهمة…', autoFocus, onAdded, full }: {
@@ -24,16 +24,19 @@ export function QuickAdd({ defaults = {}, placeholder = 'ضيف مهمة…', au
   const add = useStore((s) => s.add);
   const [text, setText] = useState('');
   const [kind, setKind] = useState<Item['kind'] | null>(null);
+  const [askDay, setAskDay] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const p = useMemo(() => parseQuick(text, today, weekStart, projects), [text, today, weekStart, projects]);
-  const finalKind = kind ?? (defaults.time && !text ? 'event' : p.kind);
+  const finalKind = kind ?? (defaults.countdown || (defaults.time && !text) ? 'event' : p.kind);
   const project = projects.find((x) => x.id === (p.projectId ?? defaults.projectId));
   const when = p.date || p.week ? { date: p.date, week: p.week } : { date: defaults.date, week: defaults.week };
   const time = p.time ?? defaults.time;
 
-  const submit = (stay: boolean) => {
+  const submit = (stay: boolean, day?: ISO) => {
     if (!p.title) { input.current?.focus(); return; }
-    const row = { ...defaults, ...p, ...when, time, kind: finalKind };
+    const row = { ...defaults, ...p, ...when, ...(day ? { date: day, week: undefined } : {}), time, kind: finalKind };
+    // Nothing to count to without a day.
+    if (row.countdown && !row.date) { setAskDay(true); return; }
     // An event has to be on a day; "this week" is only for tasks.
     if (row.kind === 'event' && !row.date) { row.date = today; row.week = undefined; }
     add('items', row);
@@ -42,6 +45,7 @@ export function QuickAdd({ defaults = {}, placeholder = 'ضيف مهمة…', au
     }
     setText('');
     setKind(null);
+    setAskDay(false);
     onAdded?.(stay);
     if (stay) input.current?.focus();
   };
@@ -69,6 +73,7 @@ export function QuickAdd({ defaults = {}, placeholder = 'ضيف مهمة…', au
           {p.star && <span><Flag />مهمة</span>}
         </div>
       )}
+      {askDay && !p.date && <div className="quick-day"><p>إيمتى بيوصل؟</p><MiniMonth onPick={(d) => submit(true, d)} /></div>}
       {full && (
         <div className="quick-foot">
           <p className="muted">اكتبها متل ما بتحكيها: «اجتماع الفريق كل أحد الساعة ١٠ الصبح»</p>

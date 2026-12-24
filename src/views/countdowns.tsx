@@ -1,0 +1,123 @@
+import { Hourglass, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
+import type { Item } from '../types';
+import { fmtFull, fmtNear, fmtTime, toISO } from '../lib/dates';
+import { countdowns, face, layersLeft, nextOn, type Count } from '../lib/count';
+import { openSheet, undoable, useStore } from '../store';
+import { areaColor, Empty, Head, useArea, useNow } from '../ui';
+import { QuickAdd } from '../quick-add';
+import { tear } from '../leaf';
+import { TimeTabs } from './calendar';
+import { Picture } from './photos';
+
+/** The number each pad showed when it was last looked at, on this device. */
+const SEEN = 'roznama-leaves';
+const seen = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(SEEN) ?? '{}'); } catch { return {}; } };
+
+/** Starts on the leaf seen last time, then tears down to today's. */
+function useLeaf(id: string, days: number): number {
+  const [shown, setShown] = useState(() => { const was = seen()[id]; return was > days ? was : days; });
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setShown(days);
+      try { localStorage.setItem(SEEN, JSON.stringify({ ...seen(), [id]: days })); } catch { /* full: it only means no tearing */ }
+    }, shown === days ? 0 : 700);
+    return () => clearTimeout(t);
+  }, [id, days, shown]);
+  return shown;
+}
+
+function MiniPad({ c }: { c: Count }) {
+  const still = useReducedMotion();
+  const days = useLeaf(c.item.id, c.days);
+  const { big, unit } = face(days === c.days ? c : { ...c, days, minutes: null });
+  return (
+    <span className="mini-pad" aria-hidden>
+      <span className="binding"><i /><i /></span>
+      <span className="leaves">
+        {Array.from({ length: layersLeft(days) }, (_, i) => <span key={i} className="under" style={{ transform: `translateY(${(i + 1) * 3}px)`, zIndex: -i - 1 }} />)}
+        <AnimatePresence initial={false} custom>
+          <motion.span key={days} className="leaf-wrap" style={{ transformOrigin: '12% 0%' }} variants={{ gone: tear(!!still, 260) }} exit="gone">
+            <span className="leaf"><b className={big.length > 3 ? 'long' : ''}>{big}</b><span>{unit}</span></span>
+          </motion.span>
+        </AnimatePresence>
+      </span>
+    </span>
+  );
+}
+
+function CountCard({ c }: { c: Count }) {
+  const { item, on } = c;
+  const area = useArea(item);
+  const today = toISO(new Date());
+  const { big, unit } = face(c);
+  const when = `${fmtNear(on, today)}${item.time ? `، ${fmtTime(item.time)}` : ''}`;
+  return (
+    <button className="count" style={{ '--c': area ? areaColor(area) : 'var(--rose)' } as CSSProperties} aria-label={`${item.title}: ${big} ${unit}، ${when}`} onClick={() => openSheet({ type: 'item', id: item.id, on })}>
+      {item.photos?.[0] && <Picture photo={item.photos[0]} className="count-photo" />}
+      <MiniPad c={c} />
+      <strong>{item.title}</strong>
+      <small>{when}</small>
+    </button>
+  );
+}
+
+/** The nearest ones, on today's page. */
+export function CountStrip() {
+  const now = useNow();
+  const list = countdowns(useStore((s) => s.items), now);
+  if (!list.length) return null;
+  return (
+    <section className="counts-strip" aria-label="العدّ التنازلي">
+      <h2><Link to="/countdowns">العدّ التنازلي</Link></h2>
+      <ul>{list.slice(0, 6).map((c) => <li key={c.item.id}><CountCard c={c} /></li>)}</ul>
+    </section>
+  );
+}
+
+export function Countdowns() {
+  const now = useNow();
+  const { items, patch } = useStore();
+  const today = toISO(now);
+  const list = countdowns(items, now);
+  const set = (i: Item, countdown?: true) => patch('items', i.id, { countdown });
+  const coming = items
+    .filter((i) => !i.countdown && i.kind === 'event' && (!i.repeat || i.repeat.every === 'year'))
+    .flatMap((i) => { const on = nextOn(i, today); return on && on > today ? [{ i, on }] : []; })
+    .sort((a, b) => a.on.localeCompare(b.on) || (a.i.time ?? '').localeCompare(b.i.time ?? ''))
+    .slice(0, 8);
+  return (
+    <>
+      <TimeTabs />
+      <Head title="العدّ التنازلي" />
+      <QuickAdd defaults={{ countdown: true }} placeholder="شو ناطر؟ مثلاً: سفرة إسطنبول ٥ شباط" />
+      {list.length ? (
+        <ul className="counts">
+          {list.map((c) => (
+            <li key={c.item.id}>
+              <CountCard c={c} />
+              <button className="shot-x" aria-label={`وقّف العدّ: ${c.item.title}`} onClick={() => undoable('وقف العدّ، والموعد بمحلّه', () => set(c.item))}><X /></button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty title="شو أكتر شي ناطره؟">اكتبه فوق مع تاريخه، وبتنقطع ورقة كل يوم لحتى يوصل. وإذا حطيتله صورة بتتعلّق فوق الورقة.</Empty>
+      )}
+      {coming.length > 0 && (
+        <section className="group">
+          <h2>أو عدّ لموعد مكتوب من قبل</h2>
+          <ul>
+            {coming.map(({ i, on }) => (
+              <li key={i.id} className="coming">
+                <span><strong>{i.title}</strong><small>{fmtFull(on)}</small></span>
+                <button className="btn small quiet" onClick={() => undoable('بلّش العدّ', () => set(i, true))} aria-label={`عدّ ل${i.title}`}><Hourglass aria-hidden />عدّ</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}

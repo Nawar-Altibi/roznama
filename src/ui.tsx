@@ -18,6 +18,18 @@ export function useToday(): ISO {
   return today;
 }
 
+/** The time, looked at again every 20 seconds and when the app is opened again. */
+export function useNow(): Date {
+  const [now, set] = useState(() => new Date());
+  useEffect(() => {
+    const check = () => set(new Date());
+    const t = setInterval(check, 20_000);
+    document.addEventListener('visibilitychange', check);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', check); };
+  }, []);
+  return now;
+}
+
 export function useMedia(query: string): boolean {
   const [on, set] = useState(() => matchMedia(query).matches);
   useEffect(() => {

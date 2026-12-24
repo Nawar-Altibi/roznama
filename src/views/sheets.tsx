@@ -1,4 +1,4 @@
-import { CalendarCheck, Star, Trash2 } from 'lucide-react';
+import { CalendarCheck, Hourglass, Star, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ISO, Item, Repeat } from '../types';
 import { addDays, count, fmtFull, fmtLength, fmtRange, num, startOfWeek, weekday, weekDays } from '../lib/dates';
@@ -56,6 +56,7 @@ function ItemSheet({ id, on, onClose }: { id: string; on?: ISO; onClose: () => v
       <div className="chips">
         <Choice label="النوع" value={item.kind} options={[['task', 'مهمة'], ['event', 'موعد']]} onChange={(kind) => set(kind === 'event' ? { kind, date: item.date ?? today, week: undefined, doneOn: undefined } : { kind })} />
         {!isEvent && <button className="chip star-chip" aria-pressed={!!item.star} onClick={() => set({ star: !item.star || undefined })}><Star aria-hidden />أهم شي</button>}
+        {item.date && <button className="chip" aria-pressed={!!item.countdown} onClick={() => set({ countdown: !item.countdown || undefined })}><Hourglass aria-hidden />عدّ تنازلي</button>}
       </div>
       {(!isEvent || !!item.steps?.length) && (
         <Field label="مهام فرعية" group>

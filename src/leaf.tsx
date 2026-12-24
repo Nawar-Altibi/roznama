@@ -1,9 +1,22 @@
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion, type TargetAndTransition } from 'motion/react';
 import type { ISO } from './types';
 import { DAYS, dayOf, diffDays, fmtHijri, MONTHS, monthOf, num, weekday, yearOf } from './lib/dates';
 
 /** Leaves still on the pad: the stack under the page gets thinner as the year goes by. */
 const layers = (iso: ISO) => Math.ceil((diffDays(iso, `${yearOf(iso)}-12-31`) + 1) / 61);
+
+/** How a page leaves: ripped down from its corner, or simply gone. */
+export const tear = (still: boolean, fall = 620) => (rip?: boolean): TargetAndTransition =>
+  !rip ? { opacity: 0, zIndex: 0, transition: { duration: 0 } }
+  : still ? { opacity: 0, zIndex: 2, transition: { duration: 0.2 } }
+  : {
+      zIndex: 2,
+      rotate: [0, -7, -9, -24],
+      y: [0, 10, 26, fall],
+      x: [0, 0, -6, -90],
+      opacity: [1, 1, 1, 0],
+      transition: { duration: 0.95, times: [0, 0.28, 0.4, 1], ease: ['easeOut', 'linear', [0.5, 0, 0.9, 0.6]] },
+    };
 
 function Face({ iso }: { iso: ISO }) {
   return (
@@ -28,19 +41,7 @@ export function Pad({ iso, tearing, onTorn }: { iso: ISO; tearing?: boolean; onT
         <AnimatePresence initial={false} custom={tearing} onExitComplete={onTorn}>
           <motion.div
             key={iso} className="leaf-wrap" style={{ transformOrigin: '12% 0%' }}
-            variants={{
-              gone: (rip?: boolean) =>
-                !rip ? { opacity: 0, zIndex: 0, transition: { duration: 0 } }
-                : still ? { opacity: 0, zIndex: 2, transition: { duration: 0.2 } }
-                : {
-                    zIndex: 2,
-                    rotate: [0, -7, -9, -24],
-                    y: [0, 10, 26, 620],
-                    x: [0, 0, -6, -90],
-                    opacity: [1, 1, 1, 0],
-                    transition: { duration: 0.95, times: [0, 0.28, 0.4, 1], ease: ['easeOut', 'linear', [0.5, 0, 0.9, 0.6]] },
-                  },
-            }}
+            variants={{ gone: tear(!!still) }}
             exit="gone"
           >
             <Face iso={iso} />
