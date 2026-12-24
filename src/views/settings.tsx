@@ -1,9 +1,10 @@
 import { Download, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { DAYS, num } from '../lib/dates';
-import { downloadBackup, emptyData, readBackup, snapshot, toast, undoable, useStore } from '../store';
+import { downloadBackup, emptyData, readBackup, snapshot, undoable, useStore } from '../store';
 import { Choice, Field, Head } from '../ui';
 import { AccountSection } from './account';
+import { ReminderSettings } from './reminders';
 import { AreaList } from './setup';
 
 export function Settings() {
@@ -18,13 +19,6 @@ export function Settings() {
     setError('');
     undoable(`رجعت النسخة: ${num(data.items.length)} مهام ومواعيد`, () => s.replace(data));
   };
-  const remind = async (on: boolean) => {
-    if (on && (!('Notification' in window) || (await Notification.requestPermission()) !== 'granted')) {
-      toast('المتصفح مانع الإشعارات. اسمح فيها من إعدادات الموقع.');
-      return;
-    }
-    s.setSettings({ remind: on });
-  };
   return (
     <div className="settings">
       <Head title="الإعدادات" />
@@ -33,17 +27,14 @@ export function Settings() {
         <Field label="المظهر" group><Choice label="المظهر" value={s.settings.theme} onChange={(theme) => s.setSettings({ theme })} options={[['auto', 'حسب الجهاز'], ['light', 'نهار'], ['dark', 'ليل']]} /></Field>
         <Field label="الأرقام" group><Choice label="الأرقام" value={s.settings.digits} onChange={(digits) => s.setSettings({ digits })} options={[['arab', '١٢٣'], ['latn', '123']]} /></Field>
         <Field label="أول يوم بالأسبوع" group><Choice label="أول يوم بالأسبوع" value={s.settings.weekStart} onChange={(weekStart) => s.setSettings({ weekStart })} options={[[6, DAYS[6]], [0, DAYS[0]], [1, DAYS[1]]]} /></Field>
-        <Field label="تذكير قبل المواعيد بـ ١٠ دقايق" group>
-          <Choice label="التذكير" value={s.settings.remind ? 1 : 0} onChange={(v) => void remind(!!v)} options={[[0, 'لأ'], [1, 'إي']]} />
-          <p className="muted">بيوصلك التذكير طول ما روزنامة مفتوحة بالمتصفح أو كتطبيق.</p>
-        </Field>
       </section>
+      <ReminderSettings />
       <section><h2>المجالات</h2><AreaList /></section>
       <section>
         <h2>بياناتك</h2>
         <p className="muted">{s.owner ? 'بياناتك بحسابك وعلى هالجهاز. ونزّل نسخة كل فترة، بترجّعك لورا إذا انحذف شي بالغلط.' : 'كل شي محفوظ بهالجهاز بس. نزّل نسخة كل فترة، وافتحها بجهاز تاني إذا بدك تنقلها.'}</p>
         <div className="chips">
-          <button className="btn" onClick={downloadBackup}><Download aria-hidden />نزّل نسخة</button>
+          <button className="btn" onClick={() => void downloadBackup()}><Download aria-hidden />نزّل نسخة</button>
           <button className="btn quiet" onClick={() => file.current?.click()}><Upload aria-hidden />رجّع نسخة</button>
           <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ''; }} />
         </div>

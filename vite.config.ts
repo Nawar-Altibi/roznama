@@ -29,5 +29,6 @@ export default defineConfig({
       workbox: { globPatterns: ['**/*.{js,css,html,svg,woff2}'], navigateFallbackDenylist: [/^\/__\//] },
     }),
   ],
+  server: { watch: { ignored: ['**/android/**'] } },
   test: { environment: 'node' },
 });

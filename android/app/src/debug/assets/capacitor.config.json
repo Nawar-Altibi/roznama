@@ -1,0 +1,21 @@
+{
+  "appId": "com.nawaraltibi.roznama",
+  "appName": "روزنامة",
+  "webDir": "android-shell",
+  "backgroundColor": "#00343d",
+  "server": {
+    "url": "http://localhost:5398",
+    "errorPath": "index.html",
+    "cleartext": true
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    },
+    "FirebaseAuthentication": {
+      "providers": [
+        "google.com"
+      ]
+    }
+  }
+}

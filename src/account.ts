@@ -37,12 +37,13 @@ export function startCloud() {
 /** null when the person simply changed their mind. */
 export function accountError(e: unknown): string | null {
   const code = (e as { code?: string })?.code ?? '';
-  if (/popup-closed-by-user|cancelled-popup-request|user-cancelled/.test(code)) return null;
+  if (/popup-closed-by-user|cancelled-popup-request|user-cancelled|SIGN_IN_CANCELED/i.test(code)) return null;
   if (code === 'other-account') return 'هالجهاز مربوط بحساب تاني. فوت بنفس الحساب يلي كنت فايت فيه.';
   if (code === 'newer') return 'حسابك محفوظ بنسخة أحدث من روزنامة. سكّرها وافتحها من جديد لتتحدّث.';
   if (code === 'unreadable') return 'النسخة المحفوظة بحسابك ما انقرت، فما لمسناها. بياناتك على هالجهاز سليمة.';
   if (code === 'full') return 'بياناتك صارت أكبر من يلي بيوسعه الحساب. على هالجهاز كل شي محفوظ.';
   if (code === 'auth/unauthorized-domain') return 'الدخول بحساب Google شغّال بس من الرابط المنشور: roznama-planner.web.app';
+  if (/CREDENTIAL_NOT_AVAILABLE/i.test(code)) return 'ما لقينا حساب Google على هالموبايل. ضيف حسابك من إعدادات الموبايل وجرّب مرة تانية.';
   if (code === 'auth/popup-blocked') return 'المتصفح منع نافذة Google. اسمح بالنوافذ المنبثقة لهالموقع وجرّب مرة تانية.';
   if (/network-request-failed|unavailable|deadline-exceeded|offline/.test(code) || !navigator.onLine) return 'ما في اتصال بالإنترنت. جرّب لما يرجع.';
   if (/not-supported|storage-unsupported/.test(code)) return 'هالمتصفح ما بيدعم الدخول. افتح روزنامة بـ Chrome أو Safari.';

@@ -135,6 +135,7 @@ function Heatmap({ h }: { h: Habit }) {
 export function HabitSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const h = useStore((s) => s.habits.find((x) => x.id === id));
   const { patch, remove, logs } = useStore();
+  const reminding = useStore((s) => s.settings.remind);
   const today = useToday();
   const area = useArea(h ?? {});
   if (!h) return null;
@@ -164,6 +165,10 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
           {h.times > 1 && <input className="input" value={h.unit ?? ''} maxLength={20} onChange={(e) => set({ unit: e.target.value || undefined })} placeholder="شو الوحدة؟ مثلاً كاسة" aria-label="الوحدة" />}
         </div>
       </Field>
+      <Field label="ذكّرني الساعة">
+        <input className="input" type="time" value={h.at ?? ''} onChange={(e) => set({ at: e.target.value || undefined })} />
+      </Field>
+      {h.at && !reminding && <p className="muted">التذكيرات مطفية على هالجهاز. شغّلها من الإعدادات.</p>}
       <Field label="المجال" group><AreaPick value={h.areaId} onChange={(areaId) => set({ areaId })} /></Field>
     </Sheet>
   );

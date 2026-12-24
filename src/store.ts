@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Area, Data, DayEntry, Goal, Habit, ISO, Item, Period, Project, Settings } from './types';
 import { setDigits, todayISO } from './lib/dates';
 import { clean, merge, type Shared } from './lib/sync';
+import { onPhone } from './native';
 
 const KEY = 'roznama';
 
@@ -19,7 +20,7 @@ export const emptyData = (): Data => ({
   items: [], projects: [], goals: [], habits: [],
   areas: DEFAULT_AREAS,
   logs: {}, days: {}, periods: {},
-  settings: { theme: 'auto', digits: 'arab', weekStart: 6, remind: false },
+  settings: { theme: 'auto', digits: 'arab', weekStart: 6, remind: false, lead: 10, morning: '08:00' },
   started: false,
 });
 
@@ -140,11 +141,17 @@ export const snapshot = (): Data => {
 
 /* ---------- backup ---------- */
 
-export function downloadBackup() {
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ app: KEY, version: 1, data: snapshot() })], { type: 'application/json' }));
+export async function downloadBackup() {
+  const name = `roznama-${todayISO()}.json`;
+  const text = JSON.stringify({ app: KEY, version: 1, data: snapshot() });
+  if (onPhone) {
+    if ((await (await import('./phone')).Phone.saveFile({ name, text })).saved) toast('انحفظت النسخة');
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `roznama-${todayISO()}.json`;
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

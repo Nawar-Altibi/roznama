@@ -1,8 +1,9 @@
 import { CalendarDays, CalendarRange, Flame, Folder, Grid3x3, Inbox, Plus, Search as SearchIcon, Settings as Gear, StickyNote, Target } from 'lucide-react';
 import { useEffect } from 'react';
 import { HashRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { fmtTime, num, toMinutes, todayISO } from './lib/dates';
-import { inbox, itemsOn } from './lib/plan';
+import { num } from './lib/dates';
+import { inbox } from './lib/plan';
+import { useReminders } from './remind';
 import { useStore, useUi } from './store';
 import { Toast, useMedia, WIDE } from './ui';
 import { Capture } from './quick-add';
@@ -98,34 +99,6 @@ function useKeys() {
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
   }, [go]);
-}
-
-/** shortcut: only while the app is open; real push needs a server. */
-function useReminders() {
-  const on = useStore((s) => s.settings.remind);
-  useEffect(() => {
-    if (!on || !('Notification' in window)) return;
-    const told = new Set<string>();
-    const check = async () => {
-      const d = new Date();
-      const now = d.getHours() * 60 + d.getMinutes();
-      const today = todayISO();
-      for (const i of itemsOn(useStore.getState().items, today)) {
-        const key = `${today}${i.id}${i.time}`;
-        if (!i.time || told.has(key) || i.doneOn || i.doneDays?.includes(today)) continue;
-        const wait = toMinutes(i.time) - now;
-        if (wait < 0 || wait > 10) continue;
-        told.add(key);
-        const reg = await navigator.serviceWorker?.getRegistration();
-        const body = wait ? `الساعة ${fmtTime(i.time)}، بعد ${num(wait)} دقايق` : 'هلأ';
-        if (reg) await reg.showNotification(i.title, { body, tag: key, icon: 'icon-192.png' });
-        else new Notification(i.title, { body, tag: key });
-      }
-    };
-    void check();
-    const t = setInterval(() => void check(), 30_000);
-    return () => clearInterval(t);
-  }, [on]);
 }
 
 export function App() {

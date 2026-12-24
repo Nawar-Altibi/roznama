@@ -1,9 +1,11 @@
 import { initializeApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut as authSignOut } from 'firebase/auth';
+import { connectAuthEmulator, getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut as authSignOut } from 'firebase/auth';
 import { Bytes, connectFirestoreEmulator, doc, getFirestore, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { accountError, useAccount } from './account';
 import { EMULATOR, firebaseConfig } from './firebase-config';
+import { alarms } from './lib/remind';
 import { adopt, eq, merge, pack, shared, unpack, type Shared } from './lib/sync';
+import { onPhone } from './native';
 import { emptyData, parseData, snapshot, useStore } from './store';
 
 const app = initializeApp(firebaseConfig);
@@ -65,7 +67,9 @@ async function run(): Promise<boolean> {
         const bytes = await pack(next);
         if (bytes.length > LIMIT) throw fail('full');
         rev = crypto.randomUUID();
-        tx.set(saveRef(user.uid), { v: 1, rev, data: Bytes.fromUint8Array(bytes), updatedAt: serverTimestamp() });
+        // The reminders go along, worked out: a phone reads them with the app closed.
+        const ring = await pack(alarms(next, new Date()));
+        tx.set(saveRef(user.uid), { v: 1, rev, data: Bytes.fromUint8Array(bytes), alarms: Bytes.fromUint8Array(ring), updatedAt: serverTimestamp() });
       }
       return { mine, next, rev, found: !!theirs };
     });
@@ -130,20 +134,33 @@ onAuthStateChanged(auth, (user) => {
   if (user && useStore.getState().owner) quietly();
 });
 
+/** Google's window in a browser; the phone's own account picker in the app. */
+async function enter() {
+  if (!onPhone) return signInWithPopup(auth, google);
+  const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+  const { credential } = await FirebaseAuthentication.signInWithGoogle(); // also signs in the Android side, for RefreshWorker
+  return signInWithCredential(auth, GoogleAuthProvider.credential(credential?.idToken));
+}
+
+async function leave() {
+  if (onPhone) await (await import('@capacitor-firebase/authentication')).FirebaseAuthentication.signOut();
+  await authSignOut(auth);
+}
+
 /** Opens Google's window, then joins this device with the account. */
 export async function signIn(): Promise<{ found: boolean }> {
   entering = true;
   try {
-    const { user } = await signInWithPopup(auth, google);
+    const { user } = await enter();
     const { owner } = useStore.getState();
     if (owner && owner !== user.uid) {
-      await authSignOut(auth);
+      await leave();
       throw fail('other-account');
     }
     try {
       return { found: await sync() };
     } catch (e) {
-      if (!owner) await authSignOut(auth); // never half in: an account that did not link is not signed in
+      if (!owner) await leave(); // never half in: an account that did not link is not signed in
       throw e;
     }
   } finally {
@@ -161,7 +178,7 @@ export async function signOut(): Promise<void> {
   try {
     clearTimeout(timer);
     stop();
-    await authSignOut(auth);
+    await leave();
     useStore.getState().unlink();
   } finally {
     closing = false;

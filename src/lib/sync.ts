@@ -96,6 +96,6 @@ export const adopt = (untouched: Shared, mine: Shared, theirs: Shared): Shared =
 /* The account holds one compressed copy. */
 const through = async (part: BlobPart, t: CompressionStream | DecompressionStream) =>
   new Uint8Array(await new Response(new Blob([part]).stream().pipeThrough(t)).arrayBuffer());
-export const pack = (d: Shared) => through(JSON.stringify(d), new CompressionStream('gzip'));
+export const pack = (d: unknown) => through(JSON.stringify(d), new CompressionStream('gzip'));
 export const unpack = async (bytes: Uint8Array): Promise<unknown> =>
   JSON.parse(new TextDecoder().decode(await through(bytes as Uint8Array<ArrayBuffer>, new DecompressionStream('gzip'))));

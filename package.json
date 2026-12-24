@@ -12,6 +12,9 @@
     "emulators": "npx firebase-tools@16 emulators:start --only auth,firestore --project demo-roznama"
   },
   "dependencies": {
+    "@capacitor-firebase/authentication": "^9.0.0",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
     "@dnd-kit/core": "^6.3.1",
     "@fontsource-variable/alexandria": "^5.3.1",
     "@fontsource/lalezar": "^5.3.1",
@@ -24,6 +27,7 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.2",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",

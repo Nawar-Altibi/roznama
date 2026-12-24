@@ -7,7 +7,7 @@ const habit = (id: string): Habit => ({ id, title: id, days: [0, 1, 2, 3, 4, 5, 
 const goal = (id: string, x: Partial<Goal> = {}): Goal => ({ id, title: id, year: 2027, measure: 'number', order: 1, ...x });
 const data = (x: Partial<Data> = {}): Shared => shared({
   items: [], projects: [], goals: [], habits: [], areas: [{ id: 'work', name: 'شغلي', color: 2 }], logs: {}, days: {}, periods: {},
-  settings: { theme: 'auto', digits: 'arab', weekStart: 6, remind: false }, started: true, ...x,
+  settings: { theme: 'auto', digits: 'arab', weekStart: 6, remind: false, lead: 10, morning: '08:00' }, started: true, ...x,
 });
 const both = (base: Shared, a: Shared, b: Shared) => {
   const one = merge(base, a, b);
@@ -84,7 +84,7 @@ it('undo takes back one change and leaves the later ones', () => {
 });
 
 it('leaves the look and the notification switch out of the account', () => {
-  expect(data().settings).toEqual({ digits: 'arab', weekStart: 6 });
+  expect(data().settings).toEqual({ digits: 'arab', weekStart: 6, lead: 10, morning: '08:00' });
 });
 
 /** Two devices and an account, random edits, random sync order: they must agree and lose no task. */

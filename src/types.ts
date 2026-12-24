@@ -75,6 +75,8 @@ export interface Habit {
   times: number;
   unit?: string;
   start: ISO;
+  /** When to be reminded of it, HH:MM. */
+  at?: string;
   archived?: boolean;
   order: number;
 }
@@ -103,7 +105,12 @@ export interface Settings {
   theme: 'auto' | 'light' | 'dark';
   digits: 'arab' | 'latn';
   weekStart: 6 | 0 | 1;
+  /** Reminders on this device. */
   remind: boolean;
+  /** Minutes before an appointment. */
+  lead: number;
+  /** When to hear what the day holds, HH:MM; empty for never. */
+  morning: string;
 }
 
 export interface Data {

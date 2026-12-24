@@ -1,0 +1,20 @@
+{
+  "appId": "com.nawaraltibi.roznama",
+  "appName": "روزنامة",
+  "webDir": "android-shell",
+  "backgroundColor": "#00343d",
+  "server": {
+    "url": "https://roznama-planner.web.app",
+    "errorPath": "index.html"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    },
+    "FirebaseAuthentication": {
+      "providers": [
+        "google.com"
+      ]
+    }
+  }
+}

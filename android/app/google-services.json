@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "117126395948",
+    "project_id": "roznama-planner",
+    "storage_bucket": "roznama-planner.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:117126395948:android:95137cce33d91010d43989",
+        "android_client_info": {
+          "package_name": "com.nawaraltibi.roznama"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "117126395948-2r9ainor06veoeg3kibjtvpr13lvpjsp.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nawaraltibi.roznama",
+            "certificate_hash": "bc50cc060f80b3a2d3afa76851927a9d372e73d0"
+          }
+        },
+        {
+          "client_id": "117126395948-j0e5j0lp3egpeo9nlvtj1vefqspt3nr4.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDgZJbnHKh9R-nUUXxzZMQ2SJzPu-h10F4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "117126395948-j0e5j0lp3egpeo9nlvtj1vefqspt3nr4.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
