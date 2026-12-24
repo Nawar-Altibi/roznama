@@ -1,20 +1,14 @@
-import { ArrowDownToLine, CalendarRange, Check, Flag, Plus, Target } from 'lucide-react';
+import { ArrowDownToLine, CalendarRange, Check, ChevronDown, ChevronRight, Flag, Plus, Target } from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent } from 'react';
-import { Link, NavLink, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Goal, Item, Project, ProjectStatus } from '../types';
 import { addDays, count, DAYS, diffDays, fmtDay, fmtNear, num, startOfWeek, weekday, yearOf } from '../lib/dates';
 import { goalPace, goalProgress, inbox, overdue, projectProgress } from '../lib/plan';
 import { useItems } from '../google';
 import { openSheet, undoable, useStore } from '../store';
-import { AreaPick, areaColor, AutoText, Choice, Empty, Field, Head, MiniMonth, Pager, Progress, Row, Sheet, StepList, useArea, useToday } from '../ui';
+import { AreaPick, areaColor, AutoText, Choice, Empty, Field, Head, MiniMonth, Pager, Progress, Row, Sheet, StepList, useArea, useHeld, useMedia, useToday, WIDE } from '../ui';
 import { QuickAdd } from '../quick-add';
 import { Photos } from './photos';
-
-const PlanTabs = () => (
-  <nav className="subnav" aria-label="الخطة">
-    <NavLink to="/tasks">المهام</NavLink><NavLink to="/projects">المشاريع</NavLink><NavLink to="/goals">الأهداف</NavLink>
-  </nav>
-);
 
 /** A one-line "new thing" box: name it, then its panel opens for the details. */
 function NewLine({ label, onAdd }: { label: string; onAdd: (title: string) => void }) {
@@ -34,10 +28,11 @@ export function Tasks() {
   const { weekStart } = s.settings;
   const [view, setView] = useState<'open' | 'done'>('open');
   const week = startOfWeek(today, weekStart);
-  const tasks = s.items.filter((i) => i.kind === 'task');
-  const late = overdue(s.items, today, weekStart);
+  const items = useHeld(s.items);
+  const tasks = items.filter((i) => i.kind === 'task');
+  const late = overdue(items, today, weekStart);
   const lateIds = new Set(late.map((i) => i.id));
-  const box = inbox(s.items);
+  const box = inbox(items);
   const dated = tasks.filter((i) => i.date && !i.repeat && !i.doneOn && !lateIds.has(i.id)).sort((a, b) => a.date!.localeCompare(b.date!) || (a.time ?? '9').localeCompare(b.time ?? '9'));
   const byDay = Object.entries(Object.groupBy(dated, (i) => i.date!)) as [string, Item[]][];
   const weekly = Object.entries(Object.groupBy(tasks.filter((i) => !i.date && i.week && i.week >= week && !i.doneOn), (i) => i.week!)) as [string, Item[]][];
@@ -48,14 +43,13 @@ export function Tasks() {
   const nothing = !late.length && !box.length && !dated.length && !weekly.length && !repeating.length;
   return (
     <div className="narrow">
-      <PlanTabs />
       <Head title="المهام">
         <Choice label="شو بدك تشوف" value={view} onChange={setView} options={[['open', 'المفتوحة'], ['done', 'الخالصة']]} />
       </Head>
       {view === 'done' ? (
         shown.length ? (
           <>
-            <ul>{shown.map((i) => <Row key={i.id} item={i} on={i.doneOn!} showDate />)}</ul>
+            <ul className="card">{shown.map((i) => <Row key={i.id} item={i} on={i.doneOn!} showDate />)}</ul>
             {done.length > shown.length && <p className="muted">عم نعرض آخر {num(100)} من {num(done.length)}.</p>}
           </>
         ) : <Empty title="لسا ما خلّصت ولا مهمة." />
@@ -66,7 +60,7 @@ export function Tasks() {
           {box.length > 0 && (
             <section className="group">
               <h2>الوارد، بدها ترتيب <span>{num(box.length)}</span></h2>
-              <ul>{box.map((i) => (
+              <ul className="card">{box.map((i) => (
                 <Row key={i.id} item={i} on={today}>
                   <div className="row-acts">
                     <button className="btn small quiet" onClick={() => move(i, { date: today })}>اليوم</button>
@@ -80,15 +74,15 @@ export function Tasks() {
           {late.length > 0 && (
             <section className="group late-group">
               <h2>فات وقتها <span>{num(late.length)}</span><button className="btn small quiet" onClick={() => undoable('انتقلوا كلهم لليوم', () => late.forEach((i) => move(i, { date: today })))}>كلهم لليوم</button></h2>
-              <ul>{late.map((i) => <Row key={i.id} item={i} on={today} showDate />)}</ul>
+              <ul className="card">{late.map((i) => <Row key={i.id} item={i} on={today} showDate />)}</ul>
             </section>
           )}
           {byDay.map(([d, list]) => {
             const near = fmtNear(d, today);
-            return <section className="group" key={d}><h2><Link to={d === today ? '/' : `/day/${d}`}>{near}</Link>{near !== fmtDay(d) && <small>{DAYS[weekday(d)] === near ? fmtDay(d) : `${DAYS[weekday(d)]} ${fmtDay(d)}`}</small>}</h2><ul>{list.map((i) => <Row key={i.id} item={i} on={d} />)}</ul></section>;
+            return <section className="group" key={d}><h2><Link to={d === today ? '/' : `/day/${d}`}>{near}</Link>{near !== fmtDay(d) && <small>{DAYS[weekday(d)] === near ? fmtDay(d) : `${DAYS[weekday(d)]} ${fmtDay(d)}`}</small>}</h2><ul className="card">{list.map((i) => <Row key={i.id} item={i} on={d} />)}</ul></section>;
           })}
-          {weekly.sort().map(([w, list]) => <section className="group" key={w}><h2>{w === week ? 'خلال هالأسبوع' : `خلال أسبوع ${fmtDay(w)}`}</h2><ul>{list.map((i) => <Row key={i.id} item={i} on={today} />)}</ul></section>)}
-          {repeating.length > 0 && <section className="group"><h2>بتتكرر</h2><ul>{repeating.map((i) => <Row key={i.id} item={i} on={today} />)}</ul></section>}
+          {weekly.sort().map(([w, list]) => <section className="group" key={w}><h2>{w === week ? 'خلال هالأسبوع' : `خلال أسبوع ${fmtDay(w)}`}</h2><ul className="card">{list.map((i) => <Row key={i.id} item={i} on={today} />)}</ul></section>)}
+          {repeating.length > 0 && <section className="group"><h2>بتتكرر</h2><ul className="card">{repeating.map((i) => <Row key={i.id} item={i} on={today} />)}</ul></section>}
         </>
       )}
     </div>
@@ -106,7 +100,6 @@ export function Projects() {
   const names: Record<ProjectStatus, string> = { active: 'شغّالة هلأ', idea: 'أفكار', paused: 'موقّفة', done: 'خلصت' };
   return (
     <>
-      <PlanTabs />
       <Head title="المشاريع" />
       <NewLine label="مشروع جديد" onAdd={(title) => go(`/projects/${add('projects', { title, status: 'active' })}`)} />
       {!projects.length && <Empty title="ما في مشاريع لسا.">المشروع هو أي شي بيحتاج أكتر من خطوة: تطبيق، وظيفة جامعة، سفرة.</Empty>}
@@ -149,6 +142,7 @@ export function ProjectPage() {
   const s = useStore();
   const go = useNavigate();
   const today = useToday();
+  const wide = useMedia(WIDE);
   const [pickDue, setPickDue] = useState(false);
   const items = useItems();
   const p = s.projects.find((x) => x.id === id);
@@ -160,17 +154,23 @@ export function ProjectPage() {
   const done = mine.filter((i) => i.doneOn);
   const { total } = projectProgress(p, s.items);
   const goals = s.goals.filter((g) => g.year >= yearOf(today) || g.id === p.goalId);
+  const title = <AutoText className="page-title" value={p.title} required onSave={(t) => set({ title: t })} aria-label="اسم المشروع" />;
+  const progress = total > 0 && <Progress ratio={done.length / total} color={wide ? areaColor(area) : 'var(--bright)'} label="تقدّم المشروع" />;
   return (
     <>
-      <nav className="crumbs"><Link to="/projects">المشاريع</Link></nav>
       <h1 className="sr">{p.title}</h1>
-      <AutoText className="page-title" value={p.title} required onSave={(title) => set({ title })} aria-label="اسم المشروع" />
+      {wide ? <><nav className="crumbs"><Link to="/projects">المشاريع</Link></nav>{title}</> : (
+        <header className="top fillet">
+          <div className="top-line"><Link className="icon-btn" to="/projects" aria-label="رجاع للمشاريع"><ChevronRight /></Link>{title}</div>
+          {progress && <div className="top-foot">{progress}<span>{num(done.length)} من {num(total)}</span></div>}
+        </header>
+      )}
       <div className="project-page">
         <section>
-          {total > 0 && <Progress ratio={done.length / total} color={areaColor(area)} label="تقدّم المشروع" />}
+          {wide && progress}
           <QuickAdd defaults={{ projectId: p.id }} placeholder={mine.length ? 'خطوة جديدة…' : 'شو أول خطوة؟'} />
-          {open.length > 0 && <ul>{open.map((i) => <Row key={i.id} item={i} on={i.repeat ? today : (i.date ?? today)} showDate />)}</ul>}
-          {done.length > 0 && <details className="group done-group"><summary>خلص <span>{num(done.length)}</span></summary><ul>{done.map((i) => <Row key={i.id} item={i} on={i.doneOn!} />)}</ul></details>}
+          {open.length > 0 && <ul className="card">{open.map((i) => <Row key={i.id} item={i} on={i.repeat ? today : (i.date ?? today)} showDate />)}</ul>}
+          {done.length > 0 && <details className="group done-group"><summary><ChevronDown className="narrow-only" aria-hidden />خلص <span>{num(done.length)}</span></summary><ul className="card">{done.map((i) => <Row key={i.id} item={i} on={i.doneOn!} />)}</ul></details>}
           <Field label="ملاحظات"><AutoText className="notes" value={p.notes ?? ''} placeholder="روابط، أفكار، قرارات…" onSave={(notes) => set({ notes: notes || undefined })} /></Field>
           <Field label="صور" group><Photos value={p.photos} onChange={(photos) => set({ photos })} /></Field>
         </section>
@@ -215,7 +215,6 @@ export function Goals() {
   const groups = [...areas.map((a) => [a, mine.filter((g) => g.areaId === a.id)] as const), [undefined, mine.filter((g) => !areas.some((a) => a.id === g.areaId))] as const].filter(([, l]) => l.length);
   return (
     <div className="narrow">
-      <PlanTabs />
       <Head title={`أهداف ${num(year)}`}>
         <Pager what="السنة" onMove={(n) => go(`/goals/${year + n}`)} onNow={() => go('/goals')} isNow={year === now} nowLabel="هالسنة" />
       </Head>
@@ -224,7 +223,7 @@ export function Goals() {
       {groups.map(([a, list]) => (
         <section className="group" key={a?.id ?? 'none'}>
           <h2 className="area-head" style={{ '--c': areaColor(a) } as CSSProperties}>{a?.name ?? 'بلا مجال'}</h2>
-          <ul>{list.map((g) => <GoalRow key={g.id} g={g} />)}</ul>
+          <ul className="card">{list.map((g) => <GoalRow key={g.id} g={g} />)}</ul>
         </section>
       ))}
     </div>

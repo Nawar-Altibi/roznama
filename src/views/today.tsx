@@ -1,78 +1,50 @@
-import { ChevronDown, CornerDownLeft, Sunrise } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { ISO, Item } from '../types';
-import { addDays, count, fmtFull, fmtTime, fromMinutes, num, startOfWeek } from '../lib/dates';
-import { dayScore, habitDue, habitMet, inbox, isDone, itemsOn, layoutDay, overdue, weekPool } from '../lib/plan';
+import { addDays, count, fmtFull, fmtTime, fromMinutes, num } from '../lib/dates';
+import { habitMet, isDone, itemsOn, layoutDay } from '../lib/plan';
 import { openSheet, undoable, useStore, useUi } from '../store';
 import { useItems } from '../google';
 import { Empty, Head, Pager, Row, useColor, useMedia, useToday, WIDE } from '../ui';
 import { Pad } from '../leaf';
 import { QuickAdd } from '../quick-add';
 import { CountStrip } from './countdowns';
+import { Closed, Look, Pull, useDay } from './day';
 import { HabitLine } from './habits';
-import { Picture } from './photos';
-
-export const MOODS = ['', 'صعب', 'ماشي الحال', 'عادي', 'منيح', 'بيجنن'];
+import { PhoneToday } from './today-phone';
 
 export function Today() {
   const today = useToday();
   const { date } = useParams();
-  const go = useNavigate();
   const wide = useMedia(WIDE);
-  const iso = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : today;
-  const s = useStore();
-  const items = useItems();
-  const { weekStart } = s.settings;
-  const entry = s.days[iso];
-  const isToday = iso === today;
-  const closed = isToday && !!entry?.closed;
+  const day = useDay(date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : today);
+  return wide ? <WideToday {...day} /> : <PhoneToday {...day} />;
+}
 
-  /* Rip the page only when the day has just been closed, not when browsing. */
-  const [tearing, setTearing] = useState(false);
-  const wasClosed = useRef(closed);
-  useEffect(() => { wasClosed.current = closed; });
-  const ripNow = closed && !wasClosed.current;
-  useEffect(() => { if (ripNow) setTearing(true); }, [ripNow]);
-
-  const all = itemsOn(items, iso);
-  const tasks = all.filter((i) => i.kind === 'task');
-  const open = tasks.filter((i) => !isDone(i, iso));
-  const done = tasks.filter((i) => isDone(i, iso));
-  const events = all.filter((i) => i.kind === 'event');
+function WideToday({ iso, today, isToday, closed, entry, all, open, done, late, pool, habits, waiting, headline, tearing, torn, pullToday }: ReturnType<typeof useDay>) {
+  const go = useNavigate();
+  const logs = useStore((s) => s.logs);
   const stars = open.filter((i) => i.star);
   const rest = open.filter((i) => !i.star);
-  const late = isToday ? overdue(s.items, today, weekStart) : [];
-  const pool = iso >= today ? weekPool(s.items, startOfWeek(iso, weekStart)).filter((i) => !i.doneOn) : [];
-  const habits = s.habits.filter((h) => habitDue(h, iso)).sort((a, b) => a.order - b.order);
-  const waiting = isToday ? inbox(s.items).length : 0;
-
-  const headline = closed ? 'خلص اليوم'
-    : !open.length && !events.length ? (tasks.length ? 'خلّصت كل المهام' : iso < today ? 'ما كان في شي مكتوب' : 'يومك لسا فاضي')
-    : [open.length && count(open.length, 'مهمة وحدة', 'مهمتين', 'مهام'), events.length && count(events.length, 'موعد واحد', 'موعدين', 'مواعيد')].filter(Boolean).join(' و');
-  const pullToday = (i: Item) => s.patch('items', i.id, { date: iso, week: undefined });
-
   return (
     <div className="today">
       <aside className="today-side" aria-label="الورقة">
-        <Pad iso={closed ? addDays(iso, 1) : iso} tearing={tearing || ripNow} onTorn={() => setTearing(false)} />
+        <Pad iso={closed ? addDays(iso, 1) : iso} tearing={tearing} onTorn={torn} />
         <Pager
           what="اليوم" onMove={(n) => { const d = addDays(iso, n); go(d === today ? '/' : `/day/${d}`); }}
           onNow={() => go('/')} isNow={isToday} nowLabel="اليوم"
         />
         {isToday && !closed && <button className="btn quiet close-day" onClick={() => openSheet({ type: 'close-day', on: iso })}>خلّص اليوم</button>}
-        {wide && isToday && <CountStrip />}
+        {isToday && <CountStrip />}
       </aside>
 
       <section className="today-main">
         <Head title={headline} sub={isToday ? undefined : fmtFull(iso)} />
-        {!wide && isToday && <CountStrip />}
 
         {closed ? <Closed iso={iso} /> : (
           <>
             {iso >= today && <QuickAdd defaults={{ date: iso }} placeholder="ضيف مهمة لهاليوم…" />}
-
-            {!wide && events.length > 0 && <section className="group"><h2>المواعيد</h2><ul>{events.map((i) => <Row key={i.id} item={i} on={iso} />)}</ul></section>}
 
             {late.length > 0 && (
               <section className="group late-group">
@@ -84,7 +56,7 @@ export function Today() {
             )}
 
             {stars.length > 0 && <section className="group big"><h2>أهم شي</h2><ul>{stars.map((i) => <Row key={i.id} item={i} on={iso} />)}</ul></section>}
-            {rest.length > 0 && <section className="group">{(stars.length > 0 || late.length > 0 || (!wide && events.length > 0)) && <h2>{stars.length ? 'باقي المهام' : 'المهام'}</h2>}<ul>{rest.map((i) => <Row key={i.id} item={i} on={iso} />)}</ul></section>}
+            {rest.length > 0 && <section className="group">{(stars.length > 0 || late.length > 0) && <h2>{stars.length ? 'باقي المهام' : 'المهام'}</h2>}<ul>{rest.map((i) => <Row key={i.id} item={i} on={iso} />)}</ul></section>}
 
             {!all.length && !late.length && !pool.length && iso >= today && (
               <Empty title={isToday ? 'شو أهم شي بدك تخلصه اليوم؟' : 'ما في شي لهاليوم لسا.'}>
@@ -114,52 +86,16 @@ export function Today() {
       <aside className="today-more" aria-label="العادات والمواعيد">
         {habits.length > 0 && !closed && (
           <section>
-            <h2>العادات <span>{num(habits.filter((h) => habitMet(h, s.logs, iso)).length)}/{num(habits.length)}</span></h2>
+            <h2>العادات <span>{num(habits.filter((h) => habitMet(h, logs, iso)).length)}/{num(habits.length)}</span></h2>
             <ul className="habit-lines">{habits.map((h) => <HabitLine key={h.id} habit={h} on={iso} locked={iso > today} />)}</ul>
           </section>
         )}
-        {wide && (
-          <section>
-            <h2>{closed ? 'مواعيد بكرا' : 'المواعيد'}</h2>
-            <Timeline iso={closed ? addDays(iso, 1) : iso} isToday={isToday && !closed} />
-          </section>
-        )}
+        <section>
+          <h2>{closed ? 'مواعيد بكرا' : 'المواعيد'}</h2>
+          <Timeline iso={closed ? addDays(iso, 1) : iso} isToday={isToday && !closed} />
+        </section>
       </aside>
     </div>
-  );
-}
-
-const Pull = ({ onClick, label = 'لليوم' }: { onClick: () => void; label?: string }) => (
-  <button className="btn small quiet pull" onClick={onClick}><CornerDownLeft aria-hidden />{label}</button>
-);
-
-function Look({ iso }: { iso: ISO }) {
-  const e = useStore((s) => s.days[iso]);
-  if (!e?.note && !e?.mood && !e?.photos?.length) return null;
-  return (
-    <div className="look">
-      {e.mood && <strong>كان يوم {MOODS[e.mood]}</strong>}{e.note && <p>{e.note}</p>}
-      {!!e.photos?.length && <div className="photos">{e.photos.map((p, i) => <button key={p.id} className="shot" aria-label={`افتح الصورة ${num(i + 1)}`} onClick={() => useUi.setState({ viewer: { photos: e.photos!, at: i } })}><Picture photo={p} /></button>)}</div>}
-    </div>
-  );
-}
-
-function Closed({ iso }: { iso: ISO }) {
-  const s = useStore();
-  const { done, total } = dayScore(s, iso);
-  const next = addDays(iso, 1);
-  const list = itemsOn(useItems(), next);
-  return (
-    <>
-      <p className="lead">{total ? <>خلّصت {num(done)} من {num(total)}. </> : null}الورقة انقطعت، ارتاح.</p>
-      <Look iso={iso} />
-      <section className="group">
-        <h2><Sunrise aria-hidden /> بكرا</h2>
-        {list.length ? <ul>{list.map((i) => <Row key={i.id} item={i} on={next} />)}</ul> : <p className="muted">ما في شي لبكرا لسا.</p>}
-      </section>
-      <QuickAdd defaults={{ date: next }} placeholder="ضيف مهمة لبكرا…" />
-      <button className="btn quiet" onClick={() => s.setDay(iso, { closed: false })}>رجّع ورقة اليوم</button>
-    </>
   );
 }
 
@@ -220,5 +156,3 @@ function useMinutes(): number {
   useEffect(() => { const t = setInterval(() => set(read()), 30_000); return () => clearInterval(t); }, []);
   return m;
 }
-
-

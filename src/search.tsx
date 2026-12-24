@@ -1,4 +1,4 @@
-import { CalendarDays, CheckCircle2, CornerDownLeft, Flame, Folder, Search as SearchIcon, Target } from 'lucide-react';
+import { CalendarDays, CheckCircle2, CornerDownLeft, Flame, Folder, Search as SearchIcon, Target, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fmtNear } from './lib/dates';
@@ -41,7 +41,7 @@ export function Search() {
   if (!on) return null;
   const pick = (h?: Hit) => { if (h) { close(); h.open(); } };
   return (
-    <dialog ref={ref} className="palette" aria-label="بحث" onCancel={close} onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+    <dialog ref={ref} className="palette search" aria-label="بحث" onCancel={close} onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="quick-line">
         <SearchIcon aria-hidden />
         <input
@@ -53,6 +53,7 @@ export function Search() {
             if (e.key === 'Enter') { e.preventDefault(); pick(hits[at]); }
           }}
         />
+        <button className="icon-btn narrow-only" onClick={close} aria-label="سكّر البحث"><X /></button>
       </div>
       <ul id="hits" role="listbox" className="hits">
         {hits.map((h, i) => (

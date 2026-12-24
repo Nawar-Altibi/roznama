@@ -11,7 +11,6 @@ import { openSheet, undoable } from '../store';
 import { Empty, Head, useArea, useColor, useNow } from '../ui';
 import { QuickAdd } from '../quick-add';
 import { tear } from '../leaf';
-import { TimeTabs } from './calendar';
 import { Picture } from './photos';
 
 /** The number each pad showed when it was last looked at, on this device. */
@@ -93,7 +92,6 @@ export function Countdowns() {
     .slice(0, 8);
   return (
     <>
-      <TimeTabs />
       <Head title="العدّ التنازلي" />
       <QuickAdd defaults={{ countdown: true }} placeholder="شو ناطر؟ مثلاً: سفرة إسطنبول ٥ شباط" />
       {list.length ? (
@@ -111,7 +109,7 @@ export function Countdowns() {
       {coming.length > 0 && (
         <section className="group">
           <h2>أو عدّ لموعد مكتوب من قبل</h2>
-          <ul>
+          <ul className="card">
             {coming.map(({ i, on }) => (
               <li key={i.id} className="coming">
                 <span><strong>{i.title}</strong><small>{fmtFull(on)}</small></span>

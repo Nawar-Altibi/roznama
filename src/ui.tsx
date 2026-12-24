@@ -1,10 +1,12 @@
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Repeat2, Star, Trash2, X } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Repeat2, Star, Sunrise, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type HTMLAttributes, type PointerEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { Link } from 'react-router-dom';
 import type { Area, ISO, Item, Period, Step } from './types';
 import { addDays, addMonths, DAYS_SHORT, dayOf, fmtDay, fmtNear, fmtRange, fmtTime, MONTHS, monthGrid, monthOf, num, startOfWeek, todayISO, weekday, yearOf } from './lib/dates';
 import { areaOf, isDone, stepDone, toggleStep } from './lib/plan';
 import { Thumb } from './views/photos';
-import { deleteItem, openSheet, useStore, useUi } from './store';
+import { deleteItem, linger, openSheet, undoable, useStore, useUi } from './store';
 
 /** Today's date, refreshed when midnight passes or the app is opened again. */
 export function useToday(): ISO {
@@ -58,14 +60,29 @@ export function useArea(x: { areaId?: string; projectId?: string; goalId?: strin
 
 /* ---------- layout pieces ---------- */
 
-export function Head({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
+/** The screen's heading, and the line under it. On a phone it is the petrol bar the page hangs from. */
+export function Head({ title, sub, foot, back, children }: { title: ReactNode; sub?: ReactNode; foot?: ReactNode; back?: string; children?: ReactNode }) {
+  const wide = useMedia(WIDE);
+  if (wide) return (
+    <>
+      <header className="head">
+        <div>
+          <h1>{title}</h1>
+          {sub && <p className="muted">{sub}</p>}
+        </div>
+        {children && <div className="head-actions">{children}</div>}
+      </header>
+      {foot}
+    </>
+  );
   return (
-    <header className="head">
-      <div>
-        <h1>{title}</h1>
-        {sub && <p className="muted">{sub}</p>}
+    <header className="top fillet">
+      <div className="top-line">
+        {back && <Link className="icon-btn" to={back} aria-label="رجوع"><ChevronRight /></Link>}
+        <div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
+        {children}
       </div>
-      {children && <div className="head-actions">{children}</div>}
+      {foot}
     </header>
   );
 }
@@ -79,6 +96,88 @@ export function Pager({ onMove, onNow, nowLabel, isNow, what }: { onMove: (n: 1 
       <button className="icon-btn" onClick={() => onMove(1)} aria-label={`${what} الجاي`}><ChevronLeft /></button>
     </div>
   );
+}
+
+/* ---------- under the finger ---------- */
+
+const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** A small knock where the phone has one. */
+export const knock = () => { navigator.vibrate?.(8); };
+
+/** Follows one finger along one axis. `can` says which ways are open once the finger has shown where it is going. */
+function useDrag(on: { can: (axis: 'x' | 'y', way: 1 | -1) => boolean; move: (axis: 'x' | 'y', d: number) => void; end: (axis: 'x' | 'y', d: number, speed: number) => void }) {
+  const g = useRef<{ x: number; y: number; d: number; at: number; v: number; axis?: 'x' | 'y' } | null>(null);
+  const dragged = useRef(false);
+  const stop = (go: boolean) => {
+    const s = g.current;
+    g.current = null;
+    if (s?.axis) on.end(s.axis, go ? s.d : 0, go ? s.v : 0);
+  };
+  return {
+    onPointerDown: (e: PointerEvent) => {
+      dragged.current = false;
+      if (e.isPrimary && !e.button) g.current = { x: e.clientX, y: e.clientY, d: 0, at: e.timeStamp, v: 0 };
+    },
+    onPointerMove: (e: PointerEvent) => {
+      const s = g.current;
+      if (!s || !e.isPrimary) return;
+      const dx = e.clientX - s.x;
+      const dy = e.clientY - s.y;
+      if (!s.axis) {
+        if (Math.hypot(dx, dy) < 9) return;
+        const axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+        if (!on.can(axis, (axis === 'x' ? dx : dy) > 0 ? 1 : -1)) { g.current = null; return; }
+        s.axis = axis;
+        dragged.current = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+      const d = s.axis === 'x' ? dx : dy;
+      s.v = 0.5 * s.v + (0.5 * (d - s.d)) / Math.max(1, e.timeStamp - s.at);
+      s.d = d;
+      s.at = e.timeStamp;
+      on.move(s.axis, d);
+    },
+    onPointerUp: () => stop(true),
+    onPointerCancel: () => stop(false),
+    // Letting go of a drag is not a tap.
+    onClickCapture: (e: { preventDefault: () => void; stopPropagation: () => void }) => { if (dragged.current) { e.preventDefault(); e.stopPropagation(); dragged.current = false; } },
+  };
+}
+
+/** Pulled sideways it moves in time. What is next waits on the left in Arabic, so the finger goes right for it.
+    With onPull it can also be pulled down: `--pull` goes from 0 to 1 on the way. */
+export function Flick({ onMove, onPull, children, className = '', ...rest }: { onMove: (n: 1 | -1) => void; onPull?: () => void; children: ReactNode } & Omit<HTMLAttributes<HTMLDivElement>, 'onPointerDown'>) {
+  const ref = useRef<HTMLDivElement>(null);
+  const drag = useDrag({
+    can: (axis, way) => axis === 'x' || (!!onPull && way === 1),
+    move: (axis, d) => {
+      const el = ref.current!;
+      if (axis === 'x') el.style.transform = `translateX(${d}px)`;
+      else el.style.setProperty('--pull', String(Math.min(1, Math.max(0, d / 110))));
+    },
+    end: (axis, d, v) => {
+      const el = ref.current!;
+      if (axis === 'y') {
+        const far = d > 78 || (d > 24 && v > 0.5);
+        el.style.removeProperty('--pull');
+        if (far) { knock(); onPull?.(); }
+        return;
+      }
+      const way = Math.sign(d) as 1 | -1;
+      const go = Math.abs(d) > Math.min(90, el.offsetWidth * 0.24) || (Math.abs(d) > 20 && v * way > 0.35);
+      el.style.transform = '';
+      const at = `translateX(${d}px)`;
+      if (!go) { if (d) el.animate([{ transform: at }, { transform: 'none' }], { duration: still() ? 0 : 260, easing: EASE }); return; }
+      const turn = () => {
+        flushSync(() => onMove(way));
+        el.animate([{ transform: `translateX(${-way * 56}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: still() ? 0 : 280, easing: EASE });
+      };
+      if (still()) turn();
+      else el.animate([{ transform: at, opacity: 1 }, { transform: `translateX(${d + way * 40}px)`, opacity: 0 }], { duration: 90, easing: 'ease-in' }).onfinish = turn;
+    },
+  });
+  return <div ref={ref} className={`flick ${onPull ? 'pulls' : ''} ${className}`} {...rest} {...drag}>{children}</div>;
 }
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
@@ -163,22 +262,35 @@ export function Tick({ on, onToggle, label, color }: { on: boolean; onToggle: ()
   );
 }
 
+/** The same items, with what was ticked a moment ago still in its place. Row shows the tick. */
+export function useHeld(items: Item[]): Item[] {
+  const fresh = useUi((s) => s.fresh);
+  return useMemo(() => (!fresh.length ? items : items.map((i) => {
+    const f = fresh.find((x) => x.id === i.id);
+    return f ? { ...i, doneOn: undefined, doneDays: i.doneDays?.filter((d) => d !== f.on) } : i;
+  })), [items, fresh]);
+}
+
 export function Row({ item, on, showDate, as: Tag = 'li', children }: { item: Item; on: ISO; showDate?: boolean; as?: 'li' | 'div'; children?: ReactNode }) {
   const toggle = useStore((s) => s.toggleItem);
   const project = useStore((s) => s.projects.find((p) => p.id === item.projectId));
   const area = useArea(item);
   const color = useColor(item);
   const today = useToday();
-  const done = isDone(item, on);
-  return (
-    <Tag className={`row ${done ? 'is-done' : ''} ${item.star ? 'is-star' : ''} ${item.steps?.length ? 'has-steps' : ''}`}>
+  const wide = useMedia(WIDE);
+  const fresh = useUi((s) => s.fresh.some((f) => f.id === item.id));
+  const done = fresh || isDone(item, on);
+  const flip = () => { if (!wide && !done) { knock(); linger(item.id, on); } toggle(item.id, on); };
+  const cls = `row ${done ? 'is-done' : ''} ${item.star ? 'is-star' : ''} ${item.steps?.length ? 'has-steps' : ''} ${fresh ? 'is-fresh' : ''}`;
+  const inside = (
+    <>
       {item.kind === 'task'
-        ? <Tick on={done} onToggle={() => toggle(item.id, on)} label={`خلّصت: ${item.title}`} color={area && areaColor(area)} />
+        ? <Tick on={done} onToggle={flip} label={`خلّصت: ${item.title}`} color={area && areaColor(area)} />
         : <i className="event-mark" style={{ background: color }} />}
       <button className="row-body" onClick={() => openSheet({ type: 'item', id: item.id, on })}>
         <span className="row-title">{item.title}</span>
         <span className="row-meta">
-          {item.time && <span>{fmtTime(item.time)}</span>}
+          {item.time && <span className="at">{fmtTime(item.time)}</span>}
           {item.until && <span>{fmtRange(item.date!, item.until)}</span>}
           {showDate && item.date && !item.until && <span className={item.date < today && !done ? 'late' : ''}>{fmtNear(item.date, today)}</span>}
           {showDate && !item.date && item.week && <span>أسبوع {fmtDay(item.week)}</span>}
@@ -192,7 +304,51 @@ export function Row({ item, on, showDate, as: Tag = 'li', children }: { item: It
       {children}
       {!item.google && <button className="icon-btn row-del" aria-label={`احذف: ${item.title}`} onClick={() => deleteItem(item, on)}><Trash2 /></button>}
       {!!item.steps?.length && <RowSteps item={item} on={on} />}
-    </Tag>
+    </>
+  );
+  if (wide || Tag === 'div' || item.google) return <Tag className={cls}>{inside}</Tag>;
+  return <Slide item={item} on={on} later={item.kind === 'task' && !item.repeat && !done} className={cls}>{inside}</Slide>;
+}
+
+/** A row on a phone slides under the finger: right throws it away, left leaves it for tomorrow. Both can be taken back. */
+function Slide({ item, on, later, className, children }: { item: Item; on: ISO; later: boolean; className: string; children: ReactNode }) {
+  const li = useRef<HTMLLIElement>(null);
+  const front = useRef<HTMLDivElement>(null);
+  const today = useToday();
+  const FAR = 104;
+  const ready = useRef(false);
+  const drag = useDrag({
+    can: (axis, way) => axis === 'x' && (way === 1 || later),
+    move: (_, d) => {
+      // Past the mark, or the way that has nothing in it, it pulls back.
+      const x = d < 0 && !later ? d * 0.15 : Math.abs(d) > FAR ? Math.sign(d) * (FAR + (Math.abs(d) - FAR) * 0.45) : d;
+      front.current!.style.transform = `translateX(${x}px)`;
+      li.current!.dataset.way = d > 0 ? 'del' : 'later';
+      const now = Math.abs(d) > FAR && (d > 0 || later);
+      if (now !== ready.current) { ready.current = now; li.current!.toggleAttribute('data-ready', now); if (now) knock(); }
+    },
+    end: (_, d, v) => {
+      const el = front.current!;
+      const from = el.style.transform || 'none';
+      const go = ready.current || (Math.abs(d) > 40 && v * Math.sign(d) > 0.6 && (d > 0 || later));
+      ready.current = false;
+      el.style.transform = '';
+      const act = () => (d > 0 ? deleteItem(item, on) : undoable('انتقلت لبكرا', () => useStore.getState().patch('items', item.id, { date: addDays(on > today ? on : today, 1), week: undefined })));
+      const back = () => { el.animate([{ transform: from }, { transform: 'none' }], { duration: still() ? 0 : 280, easing: EASE }); li.current?.removeAttribute('data-ready'); };
+      if (!go || (d > 0 && item.repeat)) { back(); if (go) act(); return; }
+      if (still()) { act(); return; }
+      // Out it goes, and the rows under it close the gap at the same time.
+      const h = li.current!.offsetHeight;
+      el.animate([{ transform: from }, { transform: `translateX(${Math.sign(d) * 110}%)` }], { duration: 220, easing: EASE, fill: 'forwards' });
+      li.current!.animate([{ height: `${h}px` }, { height: '0px' }], { duration: 220, delay: 60, easing: EASE, fill: 'forwards' }).onfinish = act;
+    },
+  });
+  return (
+    <li ref={li} className="slide-row" {...drag}>
+      <span className="slide-del" aria-hidden><Trash2 />احذف</span>
+      <span className="slide-later" aria-hidden><Sunrise />بكرا</span>
+      <div ref={front} className={className}>{children}</div>
+    </li>
   );
 }
 

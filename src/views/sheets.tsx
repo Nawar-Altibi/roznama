@@ -12,7 +12,7 @@ import { GoalSheet } from './plan';
 import { HabitSheet } from './habits';
 import { Photos } from './photos';
 import { AlertPick } from './reminders';
-import { MOODS } from './today';
+import { MOODS } from './day';
 
 export function Sheets() {
   const s = useUi((u) => u.sheet);

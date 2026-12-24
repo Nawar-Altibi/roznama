@@ -22,7 +22,7 @@ export function Settings() {
   };
   return (
     <div className="settings">
-      <Head title="الإعدادات" />
+      <Head title="الإعدادات" back="/" />
       <AccountSection />
       <section>
         <Field label="المظهر" group><Choice label="المظهر" value={s.settings.theme} onChange={(theme) => s.setSettings({ theme })} options={[['auto', 'حسب الجهاز'], ['light', 'نهار'], ['dark', 'ليل']]} /></Field>

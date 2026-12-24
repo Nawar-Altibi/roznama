@@ -1,7 +1,7 @@
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { ChevronDown, Plus } from 'lucide-react';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link, NavLink, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Goal, ISO, Item } from '../types';
 import {
   addDays, addMonths, count, DAYS, DAYS_SHORT, dayOf, diffDays, fmtDay, fmtFull, fmtRange, fmtTime, MONTHS, monthDays, monthGrid, monthOf, num,
@@ -10,14 +10,8 @@ import {
 import { dayScore, goalPace, goalProgress, habitDue, habitMet, isDone, itemsOn, weekPool } from '../lib/plan';
 import { useItems } from '../google';
 import { openSheet, toast, useStore, useUi } from '../store';
-import { areaColor, Focus, Head, Pager, Progress, Row, useArea, useColor, useMedia, useToday, WIDE } from '../ui';
+import { areaColor, Flick, Focus, Head, Pager, Progress, Row, useArea, useColor, useMedia, useToday, WIDE } from '../ui';
 import { QuickAdd } from '../quick-add';
-
-export const TimeTabs = () => (
-  <nav className="subnav" aria-label="الروزنامة">
-    <NavLink to="/week">الأسبوع</NavLink><NavLink to="/month">الشهر</NavLink><NavLink to="/year">السنة</NavLink><NavLink to="/countdowns">العدّ</NavLink>
-  </nav>
-);
 
 /* ---------- moving things between days ---------- */
 
@@ -73,17 +67,18 @@ export function Week() {
   const isNow = days.includes(today);
   const pool = weekPool(s.items, week);
   const columns = useMedia('(min-width: 1280px)');
+  const wide = useMedia(WIDE);
   // As a list, the week opens at today; the days behind it are folded away.
   const folded = !columns && isNow ? days.filter((d) => d < today) : [];
   const reviewed = s.periods[`w:${week}`]?.reviewed;
+  const review = week <= today && <button className="btn quiet" onClick={() => openSheet({ type: 'review', week })}>{!wide ? 'المراجعة' : reviewed ? 'مراجعة الأسبوع' : 'راجع الأسبوع'}</button>;
+  const focus = <Focus id={`w:${week}`} label="تركيز الأسبوع" placeholder="على شو بدك تركّز هالأسبوع؟" />;
   return (
     <>
-      <TimeTabs />
-      <Head title={fmtRange(days[0], days[6])}>
+      <Head title={fmtRange(days[0], days[6])} foot={wide ? focus : <div className="top-foot">{focus}{review}</div>}>
         <Pager what="الأسبوع" onMove={(n) => setAt(addDays(at, n * 7))} onNow={() => setAt(today)} isNow={isNow} nowLabel="هالأسبوع" />
-        {week <= today && <button className="btn quiet" onClick={() => openSheet({ type: 'review', week })}>{reviewed ? 'مراجعة الأسبوع' : 'راجع الأسبوع'}</button>}
+        {wide && review}
       </Head>
-      <Focus id={`w:${week}`} label="تركيز الأسبوع" placeholder="على شو بدك تركّز هالأسبوع؟" />
       <Board week={week}>
         {folded.length > 0 && <details className="done-group folded"><summary><ChevronDown aria-hidden />أول الأسبوع <span>{count(folded.length, 'يوم', 'يومين', 'أيام')}</span></summary>{folded.map((d) => <WeekDay key={d} iso={d} />)}</details>}
         <div className="week">
@@ -92,7 +87,7 @@ export function Week() {
         <Drop id={`${POOL}${week}`} className="pool" aria-label="مهام الأسبوع بلا يوم">
           <h2>لهالأسبوع، بلا يوم محدد</h2>
           <p className="muted wide-only">اسحب المهمة لليوم يلي بيناسبك.</p>
-          <ul>{pool.map((i) => <Movable key={i.id} item={i}><Row as="div" item={i} on={today} /></Movable>)}</ul>
+          <ul className="card">{pool.map((i) => <Movable key={i.id} item={i}><Row as="div" item={i} on={today} /></Movable>)}</ul>
           <QuickAdd defaults={{ week }} placeholder="مهمة لهالأسبوع…" />
         </Drop>
       </Board>
@@ -107,11 +102,26 @@ function WeekDay({ iso }: { iso: ISO }) {
   const habits = s.habits.filter((h) => habitDue(h, iso));
   const met = habits.filter((h) => habitMet(h, s.logs, iso)).length;
   const to = iso === today ? '/' : `/day/${iso}`;
+  const wide = useMedia(WIDE);
+  const add = () => useUi.setState({ capture: { date: iso } });
+  const when = `${iso === today ? 'now' : ''} ${iso < today ? 'past' : ''} ${weekday(iso) === 5 ? 'friday' : ''}`;
+  if (!wide) return (
+    <Drop id={iso} className={`day-row ${when}`} aria-label={fmtFull(iso)}>
+      <Link to={to}><span>{DAYS_SHORT[weekday(iso)]}</span><b>{num(dayOf(iso))}</b></Link>
+      <div className={list.length ? 'day-list' : 'day-list none'}>
+        {list.length > 0 && <ul className="card">{list.map((i) => <Movable key={i.id} item={i}><Row as="div" item={i} on={iso} /></Movable>)}</ul>}
+        <footer>
+          {list.length ? habits.length > 0 && iso <= today && <span>العادات {num(met)} من {num(habits.length)}</span> : <span>ما في شي لسا</span>}
+          <button className="icon-btn" aria-label={`ضيف ليوم ${fmtFull(iso)}`} onClick={add}><Plus /></button>
+        </footer>
+      </div>
+    </Drop>
+  );
   return (
-    <Drop id={iso} className={`week-day ${iso === today ? 'now' : ''} ${iso < today ? 'past' : ''} ${weekday(iso) === 5 ? 'friday' : ''}`} aria-label={fmtFull(iso)}>
+    <Drop id={iso} className={`week-day ${when}`} aria-label={fmtFull(iso)}>
       <header>
         <Link to={to}><span>{DAYS[weekday(iso)]}</span><b>{num(dayOf(iso))}</b></Link>
-        <button className="icon-btn" aria-label={`ضيف ليوم ${fmtFull(iso)}`} onClick={() => useUi.setState({ capture: { date: iso } })}><Plus /></button>
+        <button className="icon-btn" aria-label={`ضيف ليوم ${fmtFull(iso)}`} onClick={add}><Plus /></button>
       </header>
       <ul className="compact">{list.map((i) => <Movable key={i.id} item={i}><Row as="div" item={i} on={iso} /></Movable>)}</ul>
       {habits.length > 0 && iso <= today && <footer>العادات {num(met)}/{num(habits.length)}</footer>}
@@ -134,40 +144,39 @@ export function Month() {
   const [picked, setPicked] = useState<ISO | null>(null);
   const day = picked?.startsWith(first.slice(0, 7)) ? picked : isNow ? today : first;
   const grid = monthGrid(y, m, settings.weekStart);
+  const move = (n: 1 | -1) => go(`/month/${addMonths(first, n).slice(0, 7)}`);
+  const cells = (
+    <div className="month" role="group" aria-label={`${MONTHS[m]} ${y}`}>
+      {Array.from({ length: 7 }, (_, i) => (settings.weekStart + i) % 7).map((d) => <div key={d} className={`month-head ${d === 5 ? 'friday' : ''}`}>{wide ? DAYS[d] : DAYS_SHORT[d]}</div>)}
+      {grid.map((d) => {
+        const list = itemsOn(items, d);
+        return (
+          <Drop key={d} id={d} className={`cell ${monthOf(d) !== m ? 'out' : ''} ${d === today ? 'now' : ''} ${!wide && d === day ? 'picked' : ''} ${weekday(d) === 5 ? 'friday' : ''}`}>
+            <button
+              className="cell-day" aria-label={`${fmtFull(d)}، ${list.length ? count(list.length, 'شغلة وحدة', 'شغلتين', 'شغلات') : 'فاضي'}`}
+              onClick={() => (wide ? go(d === today ? '/' : `/day/${d}`) : setPicked(d))}
+            >{num(dayOf(d))}</button>
+            {wide ? (
+              <>
+                {list.slice(0, list.length > 4 ? 3 : 4).map((i) => <Movable as="div" key={i.id} item={i}><Chip item={i} on={d} /></Movable>)}
+                {list.length > 4 && <Link className="more" to={`/day/${d}`}>و{num(list.length - 3)} كمان</Link>}
+              </>
+            ) : <span className="pips">{list.slice(0, 4).map((i) => <Pip key={i.id} item={i} />)}</span>}
+          </Drop>
+        );
+      })}
+    </div>
+  );
   return (
     <>
-      <TimeTabs />
-      <Head title={`${MONTHS[m]} ${num(y)}`}>
-        <Pager what="الشهر" onMove={(n) => go(`/month/${addMonths(first, n).slice(0, 7)}`)} onNow={() => go('/month')} isNow={isNow} nowLabel="هالشهر" />
+      <Head title={`${MONTHS[m]} ${num(y)}`} foot={<Focus id={`m:${first.slice(0, 7)}`} label="تركيز الشهر" placeholder="شو أهم شي بهالشهر؟" />}>
+        <Pager what="الشهر" onMove={move} onNow={() => go('/month')} isNow={isNow} nowLabel="هالشهر" />
       </Head>
-      <Focus id={`m:${first.slice(0, 7)}`} label="تركيز الشهر" placeholder="شو أهم شي بهالشهر؟" />
-      <Board>
-        <div className="month" role="group" aria-label={`${MONTHS[m]} ${y}`}>
-          {Array.from({ length: 7 }, (_, i) => (settings.weekStart + i) % 7).map((d) => <div key={d} className={`month-head ${d === 5 ? 'friday' : ''}`}>{wide ? DAYS[d] : DAYS_SHORT[d]}</div>)}
-          {grid.map((d) => {
-            const list = itemsOn(items, d);
-            return (
-              <Drop key={d} id={d} className={`cell ${monthOf(d) !== m ? 'out' : ''} ${d === today ? 'now' : ''} ${!wide && d === day ? 'picked' : ''} ${weekday(d) === 5 ? 'friday' : ''}`}>
-                <button
-                  className="cell-day" aria-label={`${fmtFull(d)}، ${list.length ? count(list.length, 'شغلة وحدة', 'شغلتين', 'شغلات') : 'فاضي'}`}
-                  onClick={() => (wide ? go(d === today ? '/' : `/day/${d}`) : setPicked(d))}
-                >{num(dayOf(d))}</button>
-                {wide ? (
-                  <>
-                    {list.slice(0, list.length > 4 ? 3 : 4).map((i) => <Movable as="div" key={i.id} item={i}><Chip item={i} on={d} /></Movable>)}
-                    {list.length > 4 && <Link className="more" to={`/day/${d}`}>و{num(list.length - 3)} كمان</Link>}
-                  </>
-                ) : <span className="pips">{list.slice(0, 4).map((i) => <Pip key={i.id} item={i} />)}</span>}
-              </Drop>
-            );
-          })}
-        </div>
-      </Board>
+      <Board>{wide ? cells : <Flick onMove={move}>{cells}</Flick>}</Board>
       {!wide && (
         <section className="group">
           <h2><Link to={day === today ? '/' : `/day/${day}`}>{fmtFull(day)}</Link></h2>
-          <ul>{itemsOn(items, day).map((i) => <Row key={i.id} item={i} on={day} />)}</ul>
-          <QuickAdd key={day} defaults={{ date: day }} placeholder={`ضيف لـ ${fmtDay(day)}…`} />
+          <ul className="card">{itemsOn(items, day).map((i) => <Row key={i.id} item={i} on={day} />)}<li><QuickAdd defaults={{ date: day }} placeholder={`ضيف لـ ${fmtDay(day)}…`} /></li></ul>
         </section>
       )}
     </>
@@ -205,22 +214,24 @@ export function Year() {
     ['الربع التالت', goals.filter((g) => g.quarter === 3)],
     ['الربع الرابع', goals.filter((g) => g.quarter === 4)],
   ];
+  const wide = useMedia(WIDE);
+  const setup = <Link className="btn quiet" to={`/setup/${year}`}>{goals.length ? 'عدّل خطة السنة' : `جهّز سنة ${num(year)}`}</Link>;
+  const focus = <Focus id={`y:${year}`} label="كلمة السنة" placeholder="كلمة أو جملة لهالسنة…" />;
   return (
     <>
-      <TimeTabs />
       <Head
+        foot={wide ? focus : <div className="top-foot">{focus}{setup}</div>}
         title={num(year)}
         sub={gone === 0 ? `بتبلّش بعد ${count(diffDays(today, `${year}-01-01`), 'يوم', 'يومين', 'أيام')}` : gone === 1 ? 'خلصت' : `راح ${num(Math.round(gone * 100))}٪، وضل ${count(left, 'يوم', 'يومين', 'أيام')}`}
       >
         <Pager what="السنة" onMove={(n) => go(`/year/${year + n}`)} onNow={() => go('/year')} isNow={isNow} nowLabel="هالسنة" />
-        <Link className="btn quiet" to={`/setup/${year}`}>{goals.length ? 'عدّل خطة السنة' : `جهّز سنة ${num(year)}`}</Link>
+        {wide && setup}
       </Head>
-      <Focus id={`y:${year}`} label="كلمة السنة" placeholder="كلمة أو جملة لهالسنة…" />
       <Wall year={year} />
       {goals.length > 0 && (
         <section className="lanes">
           {lanes.filter(([, list]) => list.length).map(([name, list]) => (
-            <div key={name}><h2>{name}</h2><ul>{list.map((g) => <YearGoal key={g.id} g={g} />)}</ul></div>
+            <div key={name}><h2>{name}</h2><ul className="card">{list.map((g) => <YearGoal key={g.id} g={g} />)}</ul></div>
           ))}
         </section>
       )}

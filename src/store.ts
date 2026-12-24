@@ -192,17 +192,26 @@ export type SheetState =
   | { type: 'close-day'; on: ISO }
   | { type: 'review'; week: ISO };
 
+/** What a new item starts with, by where it is added from. */
+export type Draft = Partial<Pick<Item, 'date' | 'week' | 'time' | 'projectId' | 'goalId' | 'star' | 'countdown'>>;
+
 interface Ui {
   sheet: SheetState | null;
-  capture: { date?: ISO; time?: string } | null;
+  capture: (Draft & { hint?: string }) | null;
+  /** Just ticked on a phone: it stays in its list for a moment, so the tick is seen. */
+  fresh: { id: string; on: ISO }[];
   search: boolean;
   viewer: { photos: Photo[]; at: number } | null;
   /** A repeating item about to be deleted: this day only, or all of it? */
   del: { id: string; on?: ISO } | null;
   toast: { id: number; text: string; undo?: () => void } | null;
 }
-export const useUi = create<Ui>()(() => ({ sheet: null, capture: null, search: false, viewer: null, del: null, toast: null }));
+export const useUi = create<Ui>()(() => ({ sheet: null, capture: null, fresh: [], search: false, viewer: null, del: null, toast: null }));
 export const openSheet = (sheet: SheetState | null) => useUi.setState({ sheet });
+export const linger = (id: string, on: ISO) => {
+  useUi.setState((s) => ({ fresh: [...s.fresh, { id, on }] }));
+  setTimeout(() => useUi.setState((s) => ({ fresh: s.fresh.filter((f) => f.id !== id) })), 640);
+};
 
 export function toast(text: string, undo?: () => void) {
   useUi.setState({ toast: { id: Date.now(), text, undo } });

@@ -135,7 +135,8 @@ kbd { font: 450 0.72rem / 1 var(--f-ui); direction: ltr; }
 .late { color: var(--rose-ink); }
 .good { color: var(--done-text); }
 .grow { flex: 1; }
-.narrow-only { display: none; }
+@media (min-width: 1000px) { .narrow-only { display: none !important; } }
+@media (max-width: 999.98px) { .wide-only { display: none !important; } }
 
 /* ---------- controls ---------- */
 .btn {
@@ -235,7 +236,6 @@ select option { background: var(--sheet); color: var(--ink); }
 .pager .btn:disabled { opacity: 1; box-shadow: none; }
 .narrow { max-width: 860px; }
 .crumbs { margin-bottom: 6px; font-size: var(--t-sm); color: var(--soft); }
-.subnav, .topbar { display: none; }
 .focus { font: 400 1.35rem / 1.5 var(--f-big); margin-bottom: 22px; max-width: 34ch; border-radius: 6px; }
 .focus::placeholder { color: color-mix(in oklab, var(--soft) 88%, var(--ground)); }
 
@@ -411,42 +411,6 @@ dialog::backdrop { background: var(--veil); }
 .viewer-nav { position: absolute; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; border-radius: var(--r); background: #00090b99; }
 .viewer-nav .icon-btn { background: none; }
 .viewer :focus-visible { outline-color: var(--bright); }
-
-/* ---------- phone and tablet ---------- */
-@media (max-width: 999.98px) {
-  .wide-only { display: none !important; }
-  .narrow-only { display: revert; }
-  .shell { display: block; }
-  .topbar { display: flex; align-items: center; padding: calc(6px + env(safe-area-inset-top, 0px)) 6px 0 6px; }
-  .topbar .brand { flex: 1; font-size: 1.5rem; padding-inline: 14px; }
-  .page { padding: 10px 18px calc(110px + env(safe-area-inset-bottom, 0px)); }
-  .subnav { display: flex; gap: 4px; margin: 0 -4px 14px; }
-  .subnav a { flex: 1; min-height: 42px; display: grid; place-items: center; border-radius: var(--r); text-decoration: none; color: var(--soft); font-size: var(--t-sm); }
-  .subnav a.active { background: var(--hover); color: var(--ink); font-weight: 560; }
-  .tabs { position: fixed; inset: auto 0 0; z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--rail); color: var(--rail-soft); }
-  .tabs a { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 52px; font-size: 0.72rem; text-decoration: none; border-radius: var(--r); }
-  .tabs a svg { width: 22px; height: 22px; }
-  .tabs a.active { color: var(--bright); font-weight: 560; }
-  .tab-add { justify-self: center; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--bright); color: var(--bright-ink); transition: transform 140ms var(--out); }
-  .tab-add:active { transform: scale(0.94); }
-  .tab-add svg { width: 26px; height: 26px; }
-  .tabs :focus-visible { outline-color: var(--bright); }
-  h1, .page-title, .auto.page-title { font-size: 1.8rem; }
-
-  .sheet { inset: auto 0 0; width: 100vw; height: auto; max-height: 92dvh; border-radius: 20px 20px 0 0; transition-duration: 420ms; }
-  .sheet[data-closing] { transform: translateY(100%); }
-  @starting-style { .sheet[open] { transform: translateY(100%); } }
-  .sheet-in { max-height: 92dvh; }
-  .sheet header { padding: 18px 20px 4px 10px; touch-action: none; position: relative; }
-  .sheet header::before { content: ''; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--line); }
-  .sheet-body { padding: 8px 20px 24px; }
-  .sheet footer { padding-inline: 20px; }
-  .palette { margin-top: calc(12px + env(safe-area-inset-top, 0px)); }
-  .quick-foot { flex-wrap: wrap; }
-  .quick-foot p { flex-basis: 100%; }
-  .quick-foot .btn { flex: 1; }
-  .toast { inset: auto 12px calc(84px + env(safe-area-inset-bottom, 0px)); }
-}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }

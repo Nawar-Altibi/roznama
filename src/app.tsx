@@ -1,7 +1,7 @@
 import { CalendarDays, CalendarRange, Flame, Folder, Grid3x3, Hourglass, Inbox, Plus, Search as SearchIcon, Settings as Gear, StickyNote, Target } from 'lucide-react';
-import { useEffect } from 'react';
-import { HashRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { num } from './lib/dates';
+import { useEffect, type CSSProperties } from 'react';
+import { HashRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { num, todayISO } from './lib/dates';
 import { inbox } from './lib/plan';
 import { useReminders } from './remind';
 import { useStore, useUi } from './store';
@@ -49,17 +49,50 @@ function Rail() {
   );
 }
 
-function Tabs() {
-  const { pathname } = useLocation();
-  const on = (...p: string[]) => (p.some((x) => pathname.startsWith(x)) ? 'active' : '');
+/* ---------- the phone's own bars ---------- */
+
+const TABS = [
+  { to: '/', name: 'اليوم', Icon: StickyNote, at: ['/day'] },
+  { to: '/week', name: 'الروزنامة', Icon: CalendarDays, at: ['/week', '/month', '/year', '/countdowns'], parts: [['/week', 'الأسبوع'], ['/month', 'الشهر'], ['/year', 'السنة'], ['/countdowns', 'العدّ']] },
+  { to: '/tasks', name: 'الخطة', Icon: Target, at: ['/tasks', '/projects', '/goals'], parts: [['/tasks', 'المهام'], ['/projects', 'المشاريع'], ['/goals', 'الأهداف']] },
+  { to: '/habits', name: 'العادات', Icon: Flame, at: ['/habits'] },
+];
+const tabOf = (path: string) => (path === '/' ? 0 : TABS.findIndex((t) => t.at.some((x) => path.startsWith(x))));
+const order = (at: number, of: number) => ({ '--at': at, '--of': of }) as CSSProperties;
+
+/** The parts of one tab, always in reach, with search beside them. */
+function Parts({ path }: { path: string }) {
+  const parts = TABS[tabOf(path)]?.parts;
+  if (!parts) return null;
   return (
-    <nav className="tabs" aria-label="القائمة">
-      <NavLink to="/" end className={on('/day') || undefined}><StickyNote aria-hidden />اليوم</NavLink>
-      <NavLink to="/week" className={on('/week', '/month', '/year', '/countdowns')}><CalendarDays aria-hidden />الروزنامة</NavLink>
-      <button className="tab-add" onClick={capture} aria-label="ضيف شي جديد"><Plus aria-hidden /></button>
-      <NavLink to="/tasks" className={on('/tasks', '/projects', '/goals')}><Target aria-hidden />الخطة</NavLink>
-      <NavLink to="/habits"><Flame aria-hidden />العادات</NavLink>
-    </nav>
+    <div className="parts fillet">
+      <nav aria-label={TABS[tabOf(path)].name} style={order(parts.findIndex(([to]) => path.startsWith(to)), parts.length)}>
+        <i aria-hidden />
+        {parts.map(([to, name]) => <NavLink key={to} to={to} replace>{name}</NavLink>)}
+      </nav>
+      <button className="icon-btn" onClick={search} aria-label="دوّر"><SearchIcon /></button>
+    </div>
+  );
+}
+
+/** Four tabs and the add button, floating where the thumb is. */
+function Dock({ path }: { path: string }) {
+  const at = tabOf(path);
+  // What is added from a day or a project belongs to it.
+  const add = () => {
+    const [, page, id] = path.split('/');
+    useUi.setState({ capture: page === 'projects' && id ? { projectId: id, hint: 'خطوة جديدة…' } : page === '' ? { date: todayISO() } : page === 'day' ? { date: id } : {} });
+  };
+  return (
+    <div className="dock">
+      <nav aria-label="القائمة" style={order(at, TABS.length)} data-none={at < 0 || undefined}>
+        <i aria-hidden />
+        {TABS.map(({ to, name, Icon }, n) => (
+          <Link key={to} to={to} aria-current={n === at ? 'page' : undefined} onClick={() => { if (n === at) scrollTo({ top: 0, behavior: 'smooth' }); }}><Icon aria-hidden />{name}</Link>
+        ))}
+      </nav>
+      <button onClick={add} aria-label="ضيف شي جديد"><Plus aria-hidden /></button>
+    </div>
   );
 }
 
@@ -73,14 +106,10 @@ function Shell() {
   if (!started) return <Navigate to="/setup" replace />;
   return (
     <div className="shell">
-      {wide ? <Rail /> : (
-        <header className="topbar"><strong className="brand">روزنامة</strong>
-          <button className="icon-btn" onClick={search} aria-label="دوّر"><SearchIcon /></button>
-          <NavLink className="icon-btn" to="/settings" aria-label="الإعدادات"><Gear /><SyncMark /></NavLink>
-        </header>
-      )}
-      <main className="page"><Outlet /></main>
-      {!wide && <Tabs />}
+      {wide ? <Rail /> : <Parts path={pathname} />}
+      {/* a new part of the app arrives; another day, month or year of the same part only changes */}
+      <main className="page" key={wide ? 'wide' : pathname.split('/')[1].replace('day', '')}><Outlet /></main>
+      {!wide && <Dock path={pathname} />}
       <Sheets /><Capture /><Search /><AskDelete /><Viewer />
     </div>
   );
@@ -108,11 +137,12 @@ export function App() {
   const theme = useStore((s) => s.settings.theme);
   const digits = useStore((s) => s.settings.digits);
   const night = useMedia('(prefers-color-scheme: dark)');
+  const wide = useMedia(WIDE);
   useEffect(() => {
     const dark = theme === 'dark' || (theme === 'auto' && night);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#02171b' : '#e7eff0');
-  }, [theme, night]);
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', wide ? (dark ? '#02171b' : '#e7eff0') : dark ? '#000e12' : '#00343d');
+  }, [theme, night, wide]);
   return (
     <HashRouter key={digits}>
       <Routes>
