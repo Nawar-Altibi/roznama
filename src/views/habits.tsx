@@ -4,7 +4,7 @@ import type { Habit, ISO } from '../types';
 import { addDays, count, DAYS, DAYS_SHORT, dayOf, fmtDay, fmtRange, num, startOfWeek, weekDays, weekday } from '../lib/dates';
 import { bestStreak, habitDue, habitMet, habitRate, streak } from '../lib/plan';
 import { openSheet, undoable, useStore } from '../store';
-import { AreaPick, areaColor, AutoText, DayToggles, Empty, Field, Flick, Head, knock, Pager, Sheet, useArea, useMedia, useToday, WIDE } from '../ui';
+import { AreaPick, areaColor, AutoText, DayToggles, Empty, Field, Flick, Head, knock, Pager, Sheet, useArea, useMedia, usePop, useToday, WIDE } from '../ui';
 
 const pct = (r: number | null) => (r === null ? '–' : `${num(Math.round(r * 100))}٪`);
 const days = (n: number) => count(n, 'يوم', 'يومين', 'أيام');
@@ -14,36 +14,20 @@ function HabitMark({ habit: h, on, locked, big }: { habit: Habit; on: ISO; locke
   const n = useStore((s) => s.logs[h.id]?.[on] ?? 0);
   const log = useStore((s) => s.logHabit);
   const met = n >= h.times;
+  const [pop, burst, burstEnd] = usePop();
   return (
-    <button
+    <span className={`mark-box ${pop}`} onAnimationEnd={burstEnd}><button
       className={`mark ${met ? 'met' : ''} ${big ? 'big' : ''}`} disabled={locked}
       aria-label={`${h.title}، ${DAYS[weekday(on)]} ${fmtDay(on)}: ${num(n)} من ${num(h.times)}`} aria-pressed={met}
-      onClick={() => log(h.id, on, met ? 0 : n + 1)}
+      onClick={() => { burst(n + 1 === h.times); log(h.id, on, met ? 0 : n + 1); }}
     >
       <i style={{ transform: `scaleY(${Math.min(1, n / h.times)})` }} />
       {met ? <Check aria-hidden /> : h.times > 1 && n > 0 ? <span>{num(n)}</span> : null}
-    </button>
+    </button></span>
   );
 }
 
-export function HabitLine({ habit: h, on, locked }: { habit: Habit; on: ISO; locked?: boolean }) {
-  const logs = useStore((s) => s.logs);
-  const today = useToday();
-  const area = useArea(h);
-  const run = streak(h, logs, today);
-  return (
-    <li style={{ '--c': areaColor(area) } as CSSProperties}>
-      <HabitMark habit={h} on={on} locked={locked} />
-      <button className="row-body" onClick={() => openSheet({ type: 'habit', id: h.id })}>
-        <span className="row-title">{h.title}</span>
-        {h.times > 1 && <span className="row-meta">{num(logs[h.id]?.[on] ?? 0)} من {num(h.times)} {h.unit}</span>}
-      </button>
-      {run > 1 && <span className="run" title={`${days(run)} ورا بعض`}><Flame aria-hidden />{num(run)}</span>}
-    </li>
-  );
-}
-
-/** On a phone the whole tile is the button, and it fills up as the habit is done. */
+/** The whole tile is the button, and it fills up as the habit is done. */
 export function HabitTile({ habit: h, on, locked }: { habit: Habit; on: ISO; locked?: boolean }) {
   const logs = useStore((s) => s.logs);
   const log = useStore((s) => s.logHabit);
@@ -52,14 +36,15 @@ export function HabitTile({ habit: h, on, locked }: { habit: Habit; on: ISO; loc
   const n = logs[h.id]?.[on] ?? 0;
   const met = n >= h.times;
   const run = streak(h, logs, today);
+  const [pop, burst, burstEnd] = usePop();
   return (
     <li className={met ? 'met' : ''} style={{ '--c': areaColor(area) } as CSSProperties}>
-      <button className="fill" disabled={locked} aria-pressed={met} aria-label={`${h.title}: ${num(n)} من ${num(h.times)}`} onClick={() => { knock(); log(h.id, on, met ? 0 : n + 1); }}>
+      <button className="fill" disabled={locked} aria-pressed={met} aria-label={`${h.title}: ${num(n)} من ${num(h.times)}`} onClick={() => { knock(); burst(n + 1 === h.times); log(h.id, on, met ? 0 : n + 1); }}>
         <i style={{ transform: `scaleX(${Math.min(1, n / h.times)})` }} />
       </button>
       <strong>{h.title}</strong>
       <span>
-        {met ? <Check className="tick-mark" aria-hidden /> : null}
+        {met ? <span className={`tick-box ${pop}`} onAnimationEnd={burstEnd}><Check className="tick-mark" aria-hidden /></span> : null}
         {h.times > 1 ? `${num(n)} من ${num(h.times)} ${h.unit ?? ''}` : met ? 'خلصت' : 'لسا'}
         {run > 1 && <span className="run" title={`${days(run)} ورا بعض`}><Flame aria-hidden />{num(run)}</span>}
       </span>
@@ -127,7 +112,7 @@ export function Habits() {
       {!live.length && <Empty title="ما في عادات لسا.">ابدأ بوحدة صغيرة بتقدر تعملها كل يوم، متل «١٠ صفحات قراءة».</Empty>}
       {!wide && <NewHabit />}
       {old.length > 0 && (
-        <details className="group done-group"><summary><ChevronDown className="narrow-only" aria-hidden />عادات موقّفة <span>{num(old.length)}</span></summary>
+        <details className="group done-group"><summary><ChevronDown aria-hidden />عادات موقّفة <span>{num(old.length)}</span></summary>
           <ul className="plain">{old.map((h) => <li key={h.id}><button className="link" onClick={() => openSheet({ type: 'habit', id: h.id })}>{h.title}</button></li>)}</ul>
         </details>
       )}
@@ -150,10 +135,17 @@ function HabitRow({ h, week }: { h: Habit; week: ISO[] }) {
     <tr style={{ '--c': areaColor(area) } as CSSProperties}>
       <th scope="row"><button className="row-body" onClick={() => openSheet({ type: 'habit', id: h.id })}><span className="row-title">{h.title}</span>{area && <span className="row-meta"><span className="tag">{area.name}</span></span>}</button></th>
       {week.map((d) => <td key={d} className={d === today ? 'now' : ''}><Mark h={h} d={d} /></td>)}
-      <td>{pct(habitRate(h, logs, addDays(today, -29), today))}</td>
+      <td><MonthStrip h={h} />{pct(habitRate(h, logs, addDays(today, -29), today))}</td>
       <td>{run > 0 ? <span className="run"><Flame aria-hidden />{num(run)}</span> : <span className="muted">–</span>}</td>
     </tr>
   );
+}
+
+/** The last thirty days, a bar for each: as tall as what was done of it. */
+function MonthStrip({ h }: { h: Habit }) {
+  const logs = useStore((s) => s.logs[h.id]);
+  const today = useToday();
+  return <div className="month-strip" aria-hidden>{Array.from({ length: 30 }, (_, i) => <i key={i} style={{ '--p': Math.min(1, (logs?.[addDays(today, i - 29)] ?? 0) / h.times) } as CSSProperties} />)}</div>;
 }
 
 /** A habit's week on a phone: seven marks under the seven days in the bar. */

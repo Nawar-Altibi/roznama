@@ -3,6 +3,7 @@ import '@fontsource/lalezar/index.css';
 import './styles/base.css';
 import './styles/views.css';
 import './styles/phone.css';
+import './styles/desk.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { startCloud } from './account';

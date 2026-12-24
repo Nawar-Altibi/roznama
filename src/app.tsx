@@ -1,11 +1,11 @@
 import { CalendarDays, CalendarRange, Flame, Folder, Grid3x3, Hourglass, Inbox, Plus, Search as SearchIcon, Settings as Gear, StickyNote, Target } from 'lucide-react';
-import { useEffect, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type PointerEvent } from 'react';
 import { HashRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { num, todayISO } from './lib/dates';
+import { dayOf, num, todayISO } from './lib/dates';
 import { inbox } from './lib/plan';
 import { useReminders } from './remind';
 import { useStore, useUi } from './store';
-import { Toast, useMedia, WIDE } from './ui';
+import { Toast, useMedia, useToday, WIDE } from './ui';
 import { Capture } from './quick-add';
 import { Search } from './search';
 import { Today } from './views/today';
@@ -22,14 +22,27 @@ import { AskDelete, Sheets } from './views/sheets';
 const capture = () => useUi.setState({ capture: {} });
 const search = () => useUi.setState({ search: true });
 
-function Rail() {
+function Rail({ path }: { path: string }) {
   const waiting = useStore((s) => inbox(s.items).length);
+  const today = useToday();
+  const nav = useRef<HTMLElement>(null);
+  const lit = useRef<HTMLElement>(null);
+  const onDay = path === '/' || path.startsWith('/day');
+  // The light behind the name of the open screen slides from one to the next.
+  useLayoutEffect(() => {
+    const at = nav.current!.querySelector<HTMLElement>('a.active');
+    lit.current!.style.opacity = at ? '1' : '0';
+    if (at) lit.current!.style.transform = `translateY(${at.offsetTop}px)`;
+    const id = requestAnimationFrame(() => { if (lit.current) lit.current.dataset.moves = ''; });
+    return () => cancelAnimationFrame(id);
+  }, [path]);
   return (
-    <nav className="rail" aria-label="القائمة">
-      <strong className="brand">روزنامة</strong>
+    <nav className="rail" aria-label="القائمة" ref={nav}>
+      <i className="rail-at" aria-hidden ref={lit} />
+      <strong className="brand"><img src="./icon.svg" alt="" width="32" height="32" />روزنامة</strong>
       <button className="btn add" onClick={capture}><Plus aria-hidden />ضيف<kbd>N</kbd></button>
       <div>
-        <NavLink to="/" end><StickyNote aria-hidden />اليوم</NavLink>
+        <NavLink to="/" end className={onDay ? 'active' : ''}><span className="rail-leaf" aria-hidden>{num(dayOf(today))}</span>اليوم</NavLink>
         <NavLink to="/week"><CalendarDays aria-hidden />الأسبوع</NavLink>
         <NavLink to="/month"><Grid3x3 aria-hidden />الشهر</NavLink>
         <NavLink to="/year"><CalendarRange aria-hidden />السنة</NavLink>
@@ -104,11 +117,24 @@ function Shell() {
   useReminders();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   if (!started) return <Navigate to="/setup" replace />;
+  // The glaze shines where the pointer is.
+  const glaze = useRef<HTMLSpanElement>(null);
+  const shine = (e: PointerEvent) => {
+    const g = glaze.current;
+    if (!g || e.pointerType !== 'mouse') return;
+    const box = g.getBoundingClientRect();
+    const on = e.clientY < box.bottom + 60;
+    g.style.opacity = on ? '1' : '0';
+    if (on) { g.style.setProperty('--x', `${e.clientX - box.left}px`); g.style.setProperty('--y', `${e.clientY - box.top}px`); }
+  };
   return (
     <div className="shell">
-      {wide ? <Rail /> : <Parts path={pathname} />}
+      {wide ? <Rail path={pathname} /> : <Parts path={pathname} />}
       {/* a new part of the app arrives; another day, month or year of the same part only changes */}
-      <main className="page" key={wide ? 'wide' : pathname.split('/')[1].replace('day', '')}><Outlet /></main>
+      <main className="page" key={wide ? 'wide' : pathname.split('/')[1].replace('day', '')} onPointerMove={wide ? shine : undefined}>
+        {wide && <div className="qashani" aria-hidden><span className="glaze" ref={glaze} /></div>}
+        <Outlet />
+      </main>
       {!wide && <Dock path={pathname} />}
       <Sheets /><Capture /><Search /><AskDelete /><Viewer />
     </div>

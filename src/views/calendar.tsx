@@ -1,6 +1,6 @@
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { ChevronDown, Plus } from 'lucide-react';
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Goal, ISO, Item } from '../types';
 import {
@@ -11,6 +11,7 @@ import { dayScore, goalPace, goalProgress, habitDue, habitMet, isDone, itemsOn, 
 import { useItems } from '../google';
 import { openSheet, toast, useStore, useUi } from '../store';
 import { areaColor, Flick, Focus, Head, Pager, Progress, Row, useArea, useColor, useMedia, useToday, WIDE } from '../ui';
+import { Turning } from '../leaf';
 import { QuickAdd } from '../quick-add';
 
 /* ---------- moving things between days ---------- */
@@ -66,13 +67,13 @@ export function Week() {
   const week = days[0];
   const isNow = days.includes(today);
   const pool = weekPool(s.items, week);
-  const columns = useMedia('(min-width: 1280px)');
   const wide = useMedia(WIDE);
-  // As a list, the week opens at today; the days behind it are folded away.
-  const folded = !columns && isNow ? days.filter((d) => d < today) : [];
+  // On a phone the week opens at today; the days behind it are folded away.
+  const folded = !wide && isNow ? days.filter((d) => d < today) : [];
   const reviewed = s.periods[`w:${week}`]?.reviewed;
   const review = week <= today && <button className="btn quiet" onClick={() => openSheet({ type: 'review', week })}>{!wide ? 'المراجعة' : reviewed ? 'مراجعة الأسبوع' : 'راجع الأسبوع'}</button>;
   const focus = <Focus id={`w:${week}`} label="تركيز الأسبوع" placeholder="على شو بدك تركّز هالأسبوع؟" />;
+  const sheets = <div className="week">{days.filter((d) => !folded.includes(d)).map((d) => <WeekDay key={d} iso={d} />)}</div>;
   return (
     <>
       <Head title={fmtRange(days[0], days[6])} foot={wide ? focus : <div className="top-foot">{focus}{review}</div>}>
@@ -81,9 +82,7 @@ export function Week() {
       </Head>
       <Board week={week}>
         {folded.length > 0 && <details className="done-group folded"><summary><ChevronDown aria-hidden />أول الأسبوع <span>{count(folded.length, 'يوم', 'يومين', 'أيام')}</span></summary>{folded.map((d) => <WeekDay key={d} iso={d} />)}</details>}
-        <div className="week">
-          {days.filter((d) => !folded.includes(d)).map((d) => <WeekDay key={d} iso={d} />)}
-        </div>
+        {wide ? <Turning at={week}>{sheets}</Turning> : sheets}
         <Drop id={`${POOL}${week}`} className="pool" aria-label="مهام الأسبوع بلا يوم">
           <h2>لهالأسبوع، بلا يوم محدد</h2>
           <p className="muted wide-only">اسحب المهمة لليوم يلي بيناسبك.</p>
@@ -172,11 +171,11 @@ export function Month() {
       <Head title={`${MONTHS[m]} ${num(y)}`} foot={<Focus id={`m:${first.slice(0, 7)}`} label="تركيز الشهر" placeholder="شو أهم شي بهالشهر؟" />}>
         <Pager what="الشهر" onMove={move} onNow={() => go('/month')} isNow={isNow} nowLabel="هالشهر" />
       </Head>
-      <Board>{wide ? cells : <Flick onMove={move}>{cells}</Flick>}</Board>
+      <Board>{wide ? <Turning at={first}>{cells}</Turning> : <Flick onMove={move}>{cells}</Flick>}</Board>
       {!wide && (
         <section className="group">
           <h2><Link to={day === today ? '/' : `/day/${day}`}>{fmtFull(day)}</Link></h2>
-          <ul className="card">{itemsOn(items, day).map((i) => <Row key={i.id} item={i} on={day} />)}<li><QuickAdd defaults={{ date: day }} placeholder={`ضيف لـ ${fmtDay(day)}…`} /></li></ul>
+          <ul className="card stays">{itemsOn(items, day).map((i) => <Row key={i.id} item={i} on={day} />)}<li><QuickAdd defaults={{ date: day }} placeholder={`ضيف لـ ${fmtDay(day)}…`} /></li></ul>
         </section>
       )}
     </>
@@ -220,14 +219,14 @@ export function Year() {
   return (
     <>
       <Head
-        foot={wide ? focus : <div className="top-foot">{focus}{setup}</div>}
+        foot={wide ? <>{focus}<div className="year-line"><Progress ratio={gone} color="var(--bright)" label="راح من السنة" /></div></> : <div className="top-foot">{focus}{setup}</div>}
         title={num(year)}
         sub={gone === 0 ? `بتبلّش بعد ${count(diffDays(today, `${year}-01-01`), 'يوم', 'يومين', 'أيام')}` : gone === 1 ? 'خلصت' : `راح ${num(Math.round(gone * 100))}٪، وضل ${count(left, 'يوم', 'يومين', 'أيام')}`}
       >
         <Pager what="السنة" onMove={(n) => go(`/year/${year + n}`)} onNow={() => go('/year')} isNow={isNow} nowLabel="هالسنة" />
         {wide && setup}
       </Head>
-      <Wall year={year} />
+      {wide ? <Turning at={String(year)}><Wall year={year} /></Turning> : <Wall year={year} />}
       {goals.length > 0 && (
         <section className="lanes">
           {lanes.filter(([, list]) => list.length).map(([name, list]) => (
@@ -268,8 +267,21 @@ function Wall({ year }: { year: number }) {
     }
     return map;
   }, [items, habits, logs, year, today]);
+  // What the pointer is over, said above it. Written straight to the page: 365 tiles need not be drawn again for it.
+  const tip = useRef<HTMLParagraphElement>(null);
+  const tell = (e: PointerEvent) => {
+    const day = (e.target as Element).closest<HTMLElement>('.wall .tile');
+    const el = tip.current;
+    if (!day || !el || e.pointerType !== 'mouse') return;
+    const [name, score] = day.getAttribute('aria-label')!.split(': ');
+    el.replaceChildren(Object.assign(document.createElement('b'), { textContent: score ?? 'بلا مهام' }), name);
+    const box = e.currentTarget.getBoundingClientRect();
+    const at = day.getBoundingClientRect();
+    const x = Math.min(box.width - el.offsetWidth - 8, Math.max(8, at.left - box.left + at.width / 2 - el.offsetWidth / 2));
+    el.style.transform = `translate(${x}px, ${at.top - box.top - el.offsetHeight - 9}px)`;
+  };
   return (
-    <section className="wall-box" aria-label="أيام السنة">
+    <section className="wall-box" aria-label="أيام السنة" onPointerOver={tell}>
       <div className="wall">
         {MONTHS.map((name, m) => (
           <div className="wall-month" key={name}>
@@ -279,7 +291,7 @@ function Wall({ year }: { year: number }) {
               const text = `${fmtFull(d)}${x?.total ? `: ${num(x.done)} من ${num(x.total)}` : ''}`;
               return (
                 <Link
-                  key={d} to={d === today ? '/' : `/day/${d}`} tabIndex={-1} title={text} aria-label={text}
+                  key={d} to={d === today ? '/' : `/day/${d}`} tabIndex={-1} aria-label={text}
                   className={`tile ${!x ? 'later' : x.total ? `l${x.level}` : 'none-planned'} ${d === today ? 'now' : ''} ${weekday(d) === 5 ? 'friday' : ''} ${entries[d]?.closed ? 'torn' : ''}`}
                 />
               );
@@ -287,6 +299,7 @@ function Wall({ year }: { year: number }) {
           </div>
         ))}
       </div>
+      <p className="tip wide-only" aria-hidden ref={tip} />
       <p className="legend muted" aria-hidden><span>ولا شي</span><i className="tile l0" /><i className="tile l1" /><i className="tile l2" /><i className="tile l3" /><i className="tile l4" /><span>كل شي</span></p>
     </section>
   );

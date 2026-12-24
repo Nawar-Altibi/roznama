@@ -1,11 +1,12 @@
 import { CornerDownLeft, Sunrise } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { ISO, Item } from '../types';
-import { addDays, count, num, startOfWeek } from '../lib/dates';
+import { addDays, count, DAYS, DAYS_SHORT, dayOf, fmtLength, monthOf, MONTHS, num, startOfWeek, toMinutes, weekDays, weekday } from '../lib/dates';
 import { dayScore, habitDue, inbox, isDone, itemsOn, overdue, weekPool } from '../lib/plan';
-import { useStore, useUi } from '../store';
+import { openSheet, useStore, useUi } from '../store';
 import { useItems } from '../google';
-import { Row, useHeld, useToday } from '../ui';
+import { Flick, Row, useHeld, useMedia, useNow, useToday, WIDE } from '../ui';
 import { QuickAdd } from '../quick-add';
 import { Picture } from './photos';
 
@@ -51,6 +52,50 @@ export function useDay(iso: ISO) {
 }
 export type Day = ReturnType<typeof useDay>;
 
+export const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
+export const useGoDay = () => { const go = useNavigate(); const today = useToday(); return (d: ISO) => go(d === today ? '/' : `/day/${d}`); };
+
+/** What comes next with an hour, and how long until then. */
+export function NextUp({ iso, isToday, closed }: Day) {
+  const items = useItems();
+  const now = minutesOf(useNow());
+  const next = isToday && !closed ? itemsOn(items, iso).find((i) => i.time && !isDone(i, iso) && toMinutes(i.time) > now) : undefined;
+  if (!next) return null;
+  const wait = toMinutes(next.time!) - now;
+  return (
+    <button className="next-up" onClick={() => openSheet({ type: 'item', id: next.id, on: iso })}>
+      <span>بعد {fmtLength(wait < 60 ? wait : Math.round(wait / 60) * 60)}</span>
+      <strong>{next.title}</strong>
+    </button>
+  );
+}
+
+/** Seven small leaves, one for each day of the week. */
+export function Days({ iso }: { iso: ISO }) {
+  const today = useToday();
+  const items = useItems();
+  const wide = useMedia(WIDE);
+  const weekStart = useStore((s) => s.settings.weekStart);
+  const to = useGoDay();
+  const week = weekDays(iso, weekStart);
+  return (
+    <nav className="days fillet" aria-label="أيام الأسبوع">
+      <Flick className="days-in" onMove={(n) => to(addDays(iso, n * 7))}>
+        {wide && <span className="days-at" style={{ '--at': week.indexOf(iso) } as CSSProperties} />}
+        {week.map((d) => {
+          const left = itemsOn(items, d).filter((i) => !isDone(i, d)).length;
+          return (
+            <button key={d} className={`${d === today ? 'now' : ''} ${weekday(d) === 5 ? 'friday' : ''}`} aria-current={d === iso ? 'date' : undefined} onClick={() => to(d)}>
+              <span>{wide ? DAYS[weekday(d)] : DAYS_SHORT[weekday(d)]}</span> <b>{num(dayOf(d))}</b> <i data-n={Math.min(3, left)} />
+              <span className="sr">{MONTHS[monthOf(d)]}{left ? `، ${count(left, 'شغلة وحدة', 'شغلتين', 'شغلات')}` : ''}</span>
+            </button>
+          );
+        })}
+      </Flick>
+    </nav>
+  );
+}
+
 export const Pull = ({ onClick, label = 'لليوم' }: { onClick: () => void; label?: string }) => (
   <button className="btn small quiet pull" onClick={onClick}><CornerDownLeft aria-hidden />{label}</button>
 );
@@ -77,7 +122,7 @@ export function Closed({ iso }: { iso: ISO }) {
       <Look iso={iso} />
       <section className="group">
         <h2><Sunrise aria-hidden /> بكرا</h2>
-        {list.length ? <ul className="card">{list.map((i) => <Row key={i.id} item={i} on={next} />)}</ul> : <p className="muted">ما في شي لبكرا لسا.</p>}
+        {list.length ? <ul className="card stays">{list.map((i) => <Row key={i.id} item={i} on={next} />)}</ul> : <p className="muted">ما في شي لبكرا لسا.</p>}
       </section>
       <QuickAdd defaults={{ date: next }} placeholder="ضيف مهمة لبكرا…" />
       <button className="btn quiet" onClick={() => s.setDay(iso, { closed: false })}>رجّع ورقة اليوم</button>

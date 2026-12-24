@@ -1,17 +1,16 @@
 import { CalendarCheck, ChevronDown, Plus, Search as SearchIcon, Settings as Gear } from 'lucide-react';
 import { Fragment, type CSSProperties } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import type { ISO, Item } from '../types';
-import { addDays, count, DAYS_SHORT, dayOf, diffDays, fmtFull, fmtLength, fmtTime, num, toMinutes, weekDays, weekday } from '../lib/dates';
-import { dayScore, habitMet, isDone, itemsOn } from '../lib/plan';
+import { addDays, count, diffDays, fmtTime, num, toMinutes } from '../lib/dates';
+import { dayScore, habitMet } from '../lib/plan';
 import { openSheet, undoable, useStore, useUi } from '../store';
-import { useItems } from '../google';
-import { Empty, Flick, Row, useColor, useNow, useToday } from '../ui';
+import { Empty, Flick, Row, useColor, useNow } from '../ui';
 import { Pad } from '../leaf';
 import { QuickAdd } from '../quick-add';
 import { SyncMark } from './account';
 import { CountStrip } from './countdowns';
-import { Closed, Look, Pull, type Day } from './day';
+import { Closed, Days, Look, minutesOf, NextUp, Pull, useGoDay, type Day } from './day';
 import { HabitTile } from './habits';
 
 /** Today on a phone: the leaf and the day in one look, the week to walk through, then what there is to do. */
@@ -24,7 +23,7 @@ export function PhoneToday(day: Day) {
   return (
     <>
       <Hero {...day} />
-      <Week iso={iso} />
+      <Days iso={iso} />
       {closed ? <Closed iso={iso} /> : (
         <>
           {stars.length > 0 && <section className="group big"><h2>أهم شي</h2><ul className="card">{stars.map((i) => <Row key={i.id} item={i} on={iso} />)}</ul></section>}
@@ -74,18 +73,11 @@ export function PhoneToday(day: Day) {
   );
 }
 
-const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
-const useGoDay = () => { const go = useNavigate(); const today = useToday(); return (d: ISO) => go(d === today ? '/' : `/day/${d}`); };
-
 /** The leaf: sideways for another day, down to tear today off. */
-function Hero({ iso, today, isToday, closed, headline, tearing, torn }: Day) {
-  const s = useStore();
-  const items = useItems();
+function Hero(day: Day) {
+  const { iso, today, isToday, closed, headline, tearing, torn } = day;
   const to = useGoDay();
-  const now = minutesOf(useNow());
-  const { done, total } = dayScore(s, iso);
-  const next = isToday && !closed ? itemsOn(items, iso).find((i) => i.time && !isDone(i, iso) && toMinutes(i.time) > now) : undefined;
-  const wait = next ? toMinutes(next.time!) - now : 0;
+  const { done, total } = dayScore(useStore(), iso);
   const away = diffDays(today, iso);
   const close = () => openSheet({ type: 'close-day', on: iso });
   return (
@@ -107,42 +99,12 @@ function Hero({ iso, today, isToday, closed, headline, tearing, torn }: Day) {
               <i><i style={{ transform: `scaleX(${done / total})` }} /></i>
             </div>
           )}
-          {next && (
-            <button className="next-up" onClick={() => openSheet({ type: 'item', id: next.id, on: iso })}>
-              <span>بعد {fmtLength(wait < 60 ? wait : Math.round(wait / 60) * 60)}</span>
-              <strong>{next.title}</strong>
-            </button>
-          )}
+          <NextUp {...day} />
           {isToday && !closed && <button className="btn close-day" onClick={close}><CalendarCheck aria-hidden />خلّص اليوم</button>}
           {!isToday && <button className="btn close-day" onClick={() => to(today)}>رجاع لليوم</button>}
         </div>
       </div>
     </header>
-  );
-}
-
-/** Seven small leaves that stay in reach while the page scrolls. */
-function Week({ iso }: { iso: ISO }) {
-  const today = useToday();
-  const items = useItems();
-  const weekStart = useStore((s) => s.settings.weekStart);
-  const to = useGoDay();
-  return (
-    <nav className="days fillet" aria-label="أيام الأسبوع">
-      <Flick className="days-in" onMove={(n) => to(addDays(iso, n * 7))}>
-        {weekDays(iso, weekStart).map((d) => {
-          const left = itemsOn(items, d).filter((i) => !isDone(i, d)).length;
-          return (
-            <button
-              key={d} className={`${d === today ? 'now' : ''} ${weekday(d) === 5 ? 'friday' : ''}`} aria-current={d === iso ? 'date' : undefined}
-              aria-label={`${fmtFull(d)}${left ? `، ${count(left, 'شغلة وحدة', 'شغلتين', 'شغلات')}` : ''}`} onClick={() => to(d)}
-            >
-              <span>{DAYS_SHORT[weekday(d)]}</span><b>{num(dayOf(d))}</b><i data-n={Math.min(3, left)} />
-            </button>
-          );
-        })}
-      </Flick>
-    </nav>
   );
 }
 

@@ -6,7 +6,7 @@
 .leaves > * { grid-area: 1 / 1; }
 .under { border-radius: 0 0 10px 10px; background: var(--paper); border-bottom: 1px solid var(--paper-edge); }
 .leaf {
-  display: grid; justify-items: center; padding: 20px 16px 18px; border-radius: 0 0 10px 10px; background: var(--paper); border-bottom: 1px solid var(--paper-edge); text-align: center;
+  color: var(--ink); display: grid; justify-items: center; padding: 20px 16px 18px; border-radius: 0 0 10px 10px; background: var(--paper); border-bottom: 1px solid var(--paper-edge); text-align: center;
   /* the perforation it tears along */
   mask: radial-gradient(circle 3px at 6.1px 0, #0000 96%, #000) 0 0 / 12.2px 100% repeat-x;
 }
@@ -22,6 +22,7 @@
 .count { grid-area: 1 / 1 / 5 / 2; justify-items: center; text-align: center; border-radius: 12px; }
 .count strong { grid-row: 3; margin-top: 22px; font-weight: 560; font-size: var(--t-sm); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .count small { grid-row: 4; padding-bottom: 30px; color: var(--soft); font-size: var(--t-xs); }
+.count-pad { display: contents; }
 .count-photo { grid-row: 1; align-self: end; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 10px 10px 0 0; }
 .count-photo + .mini-pad .binding { border-radius: 0; }
 .mini-pad { grid-row: 2; display: block; width: 100%; filter: drop-shadow(0 5px 9px var(--shade)); }
@@ -47,21 +48,8 @@
 .quick-day { max-width: 320px; padding: 14px 14px 4px; }
 
 /* ---------- today ---------- */
-.today { display: grid; grid-template: 'side main more' auto / 256px minmax(0, 1fr) 292px; gap: 0 48px; }
-.today-side { grid-area: side; }
-.today-side .pager { justify-content: center; margin-top: 30px; }
-.close-day { display: flex; width: 100%; margin-top: 12px; }
-.today-main { grid-area: main; }
-.today-more { grid-area: more; display: grid; gap: 36px; align-content: start; }
-.today-more h2 > span { margin-inline-start: auto; }
-.inbox-note { margin-top: 28px; }
-.today-main > .group:first-of-type { margin-top: 22px; }
 .look { margin: 18px 0; max-width: 56ch; }
 .look p { white-space: pre-wrap; }
-.today-main > .lead { margin-bottom: 8px; }
-.today-main > .btn { margin-top: 26px; }
-
-.habit-lines li { display: flex; align-items: center; gap: 4px; min-height: 50px; }
 .mark { position: relative; overflow: hidden; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; margin-inline: 6px 8px; box-shadow: inset 0 0 0 2px var(--c); color: var(--ink); font-size: var(--t-xs); font-weight: 600; transition: transform 140ms var(--out); }
 .mark::before { content: ''; position: absolute; inset: -6px; }
 .mark i { position: absolute; inset: 0; background: var(--c); opacity: 0.35; transform-origin: bottom; transition: transform 220ms var(--out), opacity 160ms; }
@@ -73,50 +61,11 @@
 .run { display: inline-flex; align-items: center; gap: 3px; font-size: var(--t-sm); font-weight: 560; color: var(--rose-ink); }
 .run svg { width: 15px; height: 15px; }
 
-.whole-day { display: grid; gap: 4px; margin-top: 12px; padding-inline-start: 50px; }
-.timeline { position: relative; margin-top: 12px; }
-.hour { position: absolute; inset-inline: 0; height: 52px; }
-.hour::before { content: ''; position: absolute; inset-inline: 46px 0; top: 0; border-top: 1px solid var(--line); }
-.hour span { position: absolute; top: -9px; inset-inline-start: 0; font-size: var(--t-xs); line-height: 18px; color: var(--soft); font-variant-numeric: tabular-nums; }
-.hour button { position: absolute; inset: 1px 46px 0 0; border-radius: 6px; }
-.timeline ul { position: absolute; inset: 0; inset-inline-start: 50px; pointer-events: none; }
-.timeline .slot { position: absolute; pointer-events: auto; }
-.slot button { display: block; width: 100%; height: 100%; overflow: hidden; padding: 6px 10px; border-radius: 8px; background: color-mix(in oklab, var(--c) 26%, var(--paper)); line-height: 1.35; transition: background-color 140ms; }
-.slot strong { display: block; font-size: var(--t-sm); font-weight: 560; overflow: hidden; text-overflow: ellipsis; }
-.slot span { font-size: var(--t-xs); }
-.slot.short button { padding-block: 2px; display: flex; gap: 8px; align-items: center; white-space: nowrap; }
-.slot.is-done strong { text-decoration: line-through; opacity: 0.7; }
-.now-line { position: absolute; inset-inline: 40px 0; height: 0; border-top: 2px solid var(--rose); pointer-events: none; }
-.now-line::before { content: ''; position: absolute; inset-inline-start: 0; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--rose); }
-
-/* ---------- week ---------- */
-.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
-.week-day { display: flex; flex-direction: column; min-height: 380px; padding: 6px 8px 10px; border-radius: 12px; background: color-mix(in oklab, var(--paper) 42%, var(--ground)); transition: background-color 140ms; }
-.week-day header { display: flex; align-items: center; justify-content: space-between; }
-.week-day header a { display: grid; padding: 4px 4px 0; text-decoration: none; line-height: 1.2; border-radius: 6px; }
-.week-day header a span { font-size: var(--t-xs); color: var(--soft); }
-.week-day header a b { font: 400 1.9rem / 1.1 var(--f-big); }
-.week-day.friday header b { color: var(--rose-ink); }
-.week-day.now { background: var(--paper); box-shadow: 0 4px 14px var(--shade); }
-.week-day.now header a span { color: var(--rose-ink); font-weight: 600; }
-.week-day.past header b { opacity: 0.55; }
-.week-day header .icon-btn { width: 36px; height: 36px; color: var(--soft); }
-.week-day > ul { flex: 1; }
-.week-day footer { padding: 8px 4px 0; font-size: var(--t-xs); color: var(--soft); }
+/* ---------- moving things between days ---------- */
 .over { background: var(--bright) !important; color: var(--bright-ink); }
-.compact .row { min-height: 0; align-items: flex-start; gap: 0; border: 0; }
-.week-day .row-meta svg { display: none; }
-.compact .tick { width: 28px; height: 34px; margin-inline-start: -4px; }
-.compact .tick svg { width: 19px; height: 19px; padding: 1px; border-radius: 6px; }
-.compact .event-mark { margin: 13px 5px 0 9px; }
-.compact .row-body { padding: 6px 2px; }
-.compact .row-title { font-size: var(--t-sm); line-height: 1.5; }
-.compact .row .star { width: 12px; height: 12px; margin: 11px 2px 0; }
 .movable { touch-action: manipulation; }
 .movable.dragging { opacity: 0.35; }
 .held { padding: 10px 14px; border-radius: 10px; background: var(--paper); color: var(--ink); box-shadow: 0 14px 34px var(--veil); font-size: var(--t-sm); cursor: grabbing; width: max-content; max-width: 240px; }
-.pool { margin-top: 26px; padding: 18px 20px 20px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--line); }
-.pool > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 28px; }
 
 /* ---------- month ---------- */
 .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -158,17 +107,10 @@
 .lanes .bar { grid-column: 1 / -1; }
 
 /* ---------- habits ---------- */
-.matrix-wrap { margin-top: 24px; }
-.matrix { width: 100%; border-collapse: collapse; }
-.matrix th { font-weight: 400; }
-.matrix thead th { padding-bottom: 10px; font-size: var(--t-xs); color: var(--soft); text-align: center; }
-.matrix thead th:first-child { text-align: start; }
-.matrix thead b { display: block; font: 400 1.35rem / 1.1 var(--f-big); color: var(--ink); }
-.matrix thead .now span, .matrix thead .now b { color: var(--rose-ink); }
-.matrix tbody th { text-align: start; min-width: 150px; }
-.matrix tbody tr { border-top: 1px solid var(--line); }
-.matrix td { text-align: center; padding: 8px 2px; }
 .mark.big { width: 38px; height: 38px; margin: 0 auto; }
+.mark-box, .tick-box { position: relative; display: inline-grid; }
+.mark-box.pop::after { width: 66px; height: 66px; margin: -33px; }
+.tick-box.pop::after { width: 36px; height: 36px; margin: -18px; }
 .off { display: block; width: 7px; height: 7px; margin: auto; border-radius: 50%; background: var(--line); }
 .facts { display: flex; gap: 28px; margin-bottom: 18px; }
 .facts dt { font-size: var(--t-xs); color: var(--soft); }
@@ -241,39 +183,7 @@
 .setup-habits { display: grid; gap: 14px; }
 
 @media (hover: hover) and (pointer: fine) {
-  .hour button:hover { background: color-mix(in oklab, var(--paper) 55%, transparent); }
-  .slot button:hover { background: color-mix(in oklab, var(--c) 36%, var(--paper)); }
   .cell-day:hover, .cal-chip.task:hover { background: var(--hover); }
   .cell.now .cell-day:hover { background: var(--rose); }
   .movable { cursor: grab; }
-  .project > a:hover strong, .goal > button:hover strong, .lanes button:hover > span:first-child { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 2px; text-underline-offset: 6px; }
-}
-
-@media (max-width: 1279.98px) {
-  .today { grid-template: 'side main' auto 'more main' 1fr / 256px minmax(0, 1fr); gap: 36px 40px; }
-}
-/* under this, seven columns are too narrow for Arabic words: the week becomes a list */
-@media (max-width: 1279.98px) {
-  .week { display: block; }
-  .week-day { min-height: 0; margin-bottom: 10px; padding: 4px 12px 8px; }
-  .week-day header a { display: flex; align-items: baseline; gap: 10px; }
-  .week-day header a b { font-size: 1.5rem; order: -1; min-width: 1.4em; }
-  .week-day header .icon-btn { width: 44px; height: 44px; margin-inline-end: -8px; }
-  .compact .tick { width: 40px; height: 44px; margin-inline-start: -8px; }
-  .compact .tick svg { width: 22px; height: 22px; }
-  .compact .row { align-items: center; }
-  .compact .event-mark { margin: 0 7px 0 15px; }
-  .compact .row-title { font-size: var(--t-md); }
-  .compact .row .star { margin-top: 0; }
-  .folded { margin-bottom: 10px; }
-}
-@media (min-width: 1280px) {
-  /* columns are narrow: the tick colour already says which part of life it is */
-  .week-day .tag, .week-day .thumb { display: none; }
-  .week-day .row { position: relative; }
-  .week-day .row-del { position: absolute; inset-inline-end: -4px; top: 2px; width: 30px; height: 30px; background: var(--paper); box-shadow: 0 1px 4px var(--shade); }
-  .week-day .row-steps { padding-inline-start: 26px; margin-top: -8px; }
-}
-@media (min-width: 1280px) and (hover: none) {
-  .week-day .row-del { display: none; }
 }

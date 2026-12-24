@@ -1,5 +1,5 @@
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Repeat2, Star, Sunrise, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type HTMLAttributes, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type HTMLAttributes, type PointerEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
 import type { Area, ISO, Item, Period, Step } from './types';
@@ -60,30 +60,35 @@ export function useArea(x: { areaId?: string; projectId?: string; goalId?: strin
 
 /* ---------- layout pieces ---------- */
 
-/** The screen's heading, and the line under it. On a phone it is the petrol bar the page hangs from. */
+/** The petrol bar a screen hangs from. On a desktop it lies on the tiled wall behind the page, which grows and shrinks to fit it. */
+export function Top({ className = '', children }: { className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  const wide = useMedia(WIDE);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const wall = el.closest('.page')?.querySelector<HTMLElement>('.qashani');
+    if (!wide || !wall) return;
+    const fit = () => { wall.style.height = `${el.offsetHeight}px`; };
+    fit();
+    const o = new ResizeObserver(fit);
+    o.observe(el);
+    return () => o.disconnect();
+  }, [wide]);
+  return <header ref={ref} className={`top fillet ${className}`}>{children}</header>;
+}
+
+/** The screen's heading, its buttons, and the line under them. */
 export function Head({ title, sub, foot, back, children }: { title: ReactNode; sub?: ReactNode; foot?: ReactNode; back?: string; children?: ReactNode }) {
   const wide = useMedia(WIDE);
-  if (wide) return (
-    <>
-      <header className="head">
-        <div>
-          <h1>{title}</h1>
-          {sub && <p className="muted">{sub}</p>}
-        </div>
-        {children && <div className="head-actions">{children}</div>}
-      </header>
-      {foot}
-    </>
-  );
   return (
-    <header className="top fillet">
+    <Top>
       <div className="top-line">
-        {back && <Link className="icon-btn" to={back} aria-label="رجوع"><ChevronRight /></Link>}
+        {back && !wide && <Link className="icon-btn" to={back} aria-label="رجوع"><ChevronRight /></Link>}
         <div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
         {children}
       </div>
       {foot}
-    </header>
+    </Top>
   );
 }
 
@@ -254,9 +259,16 @@ export function Focus({ id, placeholder, label }: { id: string; placeholder: str
 
 /* ---------- task row ---------- */
 
+/** What is finished by hand gets a small star; what was finished before does not get one again. */
+export function usePop(): [string, (finished: boolean) => void, () => void] {
+  const [pop, set] = useState(false);
+  return [pop ? 'pop' : '', set, () => set(false)];
+}
+
 export function Tick({ on, onToggle, label, color }: { on: boolean; onToggle: () => void; label: string; color?: string }) {
+  const [pop, burst, burstEnd] = usePop();
   return (
-    <button className="tick" role="checkbox" aria-checked={on} aria-label={label} onClick={onToggle} style={{ '--c': color } as CSSProperties}>
+    <button className={`tick ${pop}`} role="checkbox" aria-checked={on} aria-label={label} onClick={() => { burst(!on); onToggle(); }} onAnimationEnd={burstEnd} style={{ '--c': color } as CSSProperties}>
       <svg viewBox="0 0 24 24" aria-hidden><path d="M6 12.5l4 4 8-9" pathLength={1} /></svg>
     </button>
   );
@@ -280,7 +292,7 @@ export function Row({ item, on, showDate, as: Tag = 'li', children }: { item: It
   const wide = useMedia(WIDE);
   const fresh = useUi((s) => s.fresh.some((f) => f.id === item.id));
   const done = fresh || isDone(item, on);
-  const flip = () => { if (!wide && !done) { knock(); linger(item.id, on); } toggle(item.id, on); };
+  const flip = () => { if (!done) { knock(); linger(item.id, on); } toggle(item.id, on); };
   const cls = `row ${done ? 'is-done' : ''} ${item.star ? 'is-star' : ''} ${item.steps?.length ? 'has-steps' : ''} ${fresh ? 'is-fresh' : ''}`;
   const inside = (
     <>
@@ -360,7 +372,7 @@ function RowSteps({ item, on }: { item: Item; on: ISO }) {
   const done = steps.filter((s) => stepDone(item, s, on)).length;
   return (
     <details className="row-steps">
-      <summary aria-label={`المهام الفرعية: خلص ${done} من ${steps.length}`}><i style={{ '--p': done / steps.length } as CSSProperties} />{num(done)} من {num(steps.length)}<ChevronDown aria-hidden /></summary>
+      <summary aria-label={`المهام الفرعية: خلص ${num(done)} من ${num(steps.length)}`}><i style={{ '--p': done / steps.length } as CSSProperties} />{num(done)} من {num(steps.length)}<ChevronDown aria-hidden /></summary>
       <ul>{steps.map((s) => {
         const ticked = stepDone(item, s, on);
         return (

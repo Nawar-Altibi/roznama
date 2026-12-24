@@ -39,7 +39,7 @@
 
   /* a day's score, one hue from pale to deep */
   --l0: #d0dcdd;
-  --l1: #96cabf;
+  --l1: #8cc0b5;
   --l2: #56aa9a;
   --l3: #0e8071;
   --l4: #005146;
@@ -53,6 +53,10 @@
   --t-xl: 1.4rem;
   --t-2xl: 2.15rem;
 
+  /* on the petrol, and between two lines on paper */
+  --lift: color-mix(in oklab, #fff 11%, var(--rail));
+  --hair: color-mix(in oklab, var(--line) 62%, var(--paper));
+
   --r: 10px;
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -61,7 +65,7 @@
 :root[data-theme='dark'] {
   --ground: #02171b;
   --hover: #0e272c;
-  --line: #1c383d;
+  --line: #2a494f;
   --sheet: #072025;
   --paper: #153136;
   --paper-edge: #29454b;
@@ -88,10 +92,10 @@
   --a4: #a066c2;
   --a5: #39b3ad;
   --l0: #112b30;
-  --l1: #254d46;
-  --l2: #36796d;
-  --l3: #56aa9a;
-  --l4: #86dac9;
+  --l1: #2f665c;
+  --l2: #43917f;
+  --l3: #64baa9;
+  --l4: #9ae8d7;
   color-scheme: dark;
 }
 
@@ -208,40 +212,21 @@ select option { background: var(--sheet); color: var(--ink); }
 .bar i { position: absolute; inset: 0; border-radius: 4px; background: var(--c, var(--done)); transform-origin: right; transition: transform 420ms var(--out); }
 .bar b { position: absolute; top: -4px; bottom: -4px; width: 2.5px; margin-inline-start: -1px; border-radius: 2px; background: var(--ink); }
 
-/* ---------- shell ---------- */
-.shell { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: 100dvh; }
-.rail { position: sticky; top: 0; height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; padding: 24px 14px 18px; background: var(--rail); color: var(--rail-ink); }
-.rail :focus-visible { outline-color: var(--bright); }
-.brand { font: 400 1.75rem / 1 var(--f-big); padding-inline: 10px; }
-.rail .add { background: var(--bright); color: var(--bright-ink); justify-content: flex-start; }
-/* kbd is left-to-right, so its logical margins are flipped; use the physical side */
-.rail kbd { margin-right: auto; }
-.rail .add kbd { opacity: 0.7; }
-.rail > div { display: grid; gap: 2px; }
-.rail > div:not(.rail-end) + div:not(.rail-end) { border-top: 1px solid var(--rail-line); padding-top: 20px; }
-.rail-end { margin-top: auto; }
-.rail a, .rail-end button { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: var(--r); text-decoration: none; color: var(--rail-soft); transition: background-color 140ms, color 140ms; }
-.rail a.active { background: color-mix(in oklab, #fff 11%, var(--rail)); color: var(--rail-ink); font-weight: 520; }
-.rail-end kbd { opacity: 0.88; }
-.sync-mark { width: 9px; height: 9px; border-radius: 50%; background: var(--rose); margin-inline-start: auto; }
+/* ---------- the bar, the side, and the badge ---------- */
 .icon-btn { position: relative; }
 .icon-btn .sync-mark { position: absolute; top: 8px; inset-inline-start: 8px; }
 .badge { margin-inline-start: auto; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center; background: var(--rose); color: var(--on-rose); font-size: var(--t-xs); font-weight: 600; }
 
-.page { padding: 34px 40px 72px; min-width: 0; max-width: 1360px; width: 100%; }
-.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 18px; }
-.head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .pager { display: flex; align-items: center; gap: 2px; }
 .pager .btn { min-height: 38px; padding: 0 14px; font-size: var(--t-sm); }
 .pager .btn:disabled { opacity: 1; box-shadow: none; }
-.narrow { max-width: 860px; }
 .crumbs { margin-bottom: 6px; font-size: var(--t-sm); color: var(--soft); }
 .focus { font: 400 1.35rem / 1.5 var(--f-big); margin-bottom: 22px; max-width: 34ch; border-radius: 6px; }
 .focus::placeholder { color: color-mix(in oklab, var(--soft) 88%, var(--ground)); }
 
 .group { margin-top: 30px; }
-.group > h2, .today-more h2, .pool h2, .lanes h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 1.18rem; }
-.group > h2 > span, .today-more h2 > span, .done-group summary > span { font: 450 var(--t-sm) / 1 var(--f-ui); color: var(--soft); }
+.group > h2, .pool h2, .lanes h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 1.18rem; }
+.group > h2 > span, .done-group summary > span { font: 450 var(--t-sm) / 1 var(--f-ui); color: var(--soft); }
 .group > h2 small { font: 400 var(--t-sm) / 1 var(--f-ui); color: var(--soft); }
 .group > h2 > .btn { margin-inline-start: auto; font-family: var(--f-ui); }
 .group > h2 a { text-decoration: none; }
@@ -283,7 +268,7 @@ ul > .row:last-child, .movable:last-child > .row { border-bottom-color: transpar
 .row-steps { flex: 1 0 100%; margin: -6px 0 6px; padding-inline-start: 48px; }
 .row-steps summary { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding-inline-end: 8px; font-size: var(--t-xs); color: var(--soft); cursor: pointer; list-style: none; border-radius: 6px; }
 .row-steps summary::-webkit-details-marker { display: none; }
-.row-steps summary i { width: 34px; height: 5px; border-radius: 3px; background: linear-gradient(to left, var(--done) calc(var(--p) * 100%), var(--line) 0); }
+.row-steps summary i { width: 34px; height: 5px; border-radius: 3px; background: linear-gradient(to left, var(--done) calc(var(--p) * 100%), color-mix(in oklab, var(--soft) 38%, var(--paper)) 0); }
 .row-steps summary svg { width: 14px; height: 14px; transition: transform 180ms var(--out); }
 .row-steps[open] summary svg { transform: rotate(180deg); }
 .row-steps li { display: flex; align-items: center; min-height: 40px; margin-inline-start: -12px; }
@@ -306,14 +291,60 @@ ul > .row:last-child, .movable:last-child > .row { border-bottom-color: transpar
 .quick-found > span { display: inline-flex; gap: 6px; align-items: center; font-weight: 500; }
 .quick-found > span svg { color: var(--rose-ink); width: 16px; height: 16px; }
 
+/* ---------- paper cards ---------- */
+.card { border-radius: 22px; background: var(--paper); box-shadow: 0 1px 2px var(--shade); overflow: clip; }
+.card .row { position: relative; min-height: 58px; padding-inline: 6px 4px; border: 0; }
+.card .row::after { content: ''; position: absolute; inset: auto 52px 0 0; height: 1px; background: var(--hair); }
+.card > :last-child .row::after, .card > .row:last-child::after { content: none; }
+.card .btn.small { min-height: 36px; border-radius: 11px; }
+.is-fresh { animation: fold 220ms 420ms var(--out) forwards; }
+.stays .is-fresh, .day-list .is-fresh, .week-day .is-fresh { animation: none; }
+.group.big .card { --card: var(--bright); --card-ink: var(--bright-ink); background: var(--bright); color: var(--bright-ink); }
+.big .row::after { background: color-mix(in oklab, var(--bright-ink) 16%, var(--bright)); }
+.big :is(.row-meta, .row-del, summary) { color: color-mix(in oklab, var(--bright-ink) 80%, var(--bright)); }
+.big .tick svg { box-shadow: inset 0 0 0 2px var(--bright-ink); }
+.big .tick[aria-checked='true'] svg { background: var(--bright-ink); stroke: var(--bright); }
+.big .tick.pop::after { --c: var(--bright-ink); }
+.big .is-done .row-title { color: inherit; }
+.big .row-steps summary i { background: linear-gradient(to left, var(--bright-ink) calc(var(--p) * 100%), color-mix(in oklab, var(--bright-ink) 24%, var(--bright)) 0); }
+
+/* ---------- habits as tiles that fill up ---------- */
+.habit-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.habit-tiles li { position: relative; display: grid; align-content: space-between; min-height: 92px; padding: 13px 15px 12px; border-radius: 22px; overflow: clip; background: color-mix(in oklab, var(--c) 13%, var(--paper)); }
+.habit-tiles strong { position: relative; padding-inline-end: 30px; font-weight: 540; line-height: 1.45; pointer-events: none; }
+.habit-tiles li > span { position: relative; display: flex; align-items: center; gap: 6px; font-size: var(--t-xs); color: color-mix(in oklab, var(--ink) 90%, var(--paper)); pointer-events: none; }
+.habit-tiles .run { margin-inline-start: auto; color: inherit; }
+.habit-tiles .run svg { color: var(--rose-ink); }
+.habit-tiles .tick-mark { width: 15px; height: 15px; stroke-width: 3.2; }
+.habit-tiles .fill { position: absolute; inset: 0; transition: background-color 140ms; }
+.habit-tiles .fill:active { background: color-mix(in oklab, var(--c) 12%, transparent); }
+.habit-tiles .fill i { position: absolute; inset: 0; background: color-mix(in oklab, var(--c) 34%, var(--paper)); transform-origin: right; transition: transform 380ms var(--out); }
+.habit-tiles .icon-btn { position: absolute; top: 0; inset-inline-end: 0; color: color-mix(in oklab, var(--ink) 66%, var(--paper)); }
+
 /* ---------- small month ---------- */
 .mini { margin-top: 12px; max-width: 320px; }
 .mini-head { display: flex; align-items: center; justify-content: space-between; }
 .mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
 .mini-grid button { height: 40px; border-radius: 9px; text-align: center; }
-.mini-grid .out { color: var(--soft); opacity: 0.7; }
+.mini-grid .out { color: var(--soft); opacity: 0.86; }
 .mini-grid .now { color: var(--rose-ink); font-weight: 650; }
 .mini-grid [aria-pressed='true'] { background: var(--go); color: var(--go-ink); opacity: 1; }
+
+/* ---------- on the petrol: the bar on a phone, the wall on a desktop ---------- */
+.top, .days, .parts, .rail { color: var(--rail-ink); }
+:is(.top, .days, .parts, .dock, .rail) :focus-visible { outline-color: var(--bright); }
+.top .auto { caret-color: var(--bright); }
+.top .btn.quiet { background: var(--lift); color: var(--rail-ink); box-shadow: none; }
+.top .choice { background: var(--lift); }
+.top .choice button { color: var(--rail-soft); }
+.top .choice button[aria-pressed='true'] { background: var(--rail-ink); color: #00343d; box-shadow: none; }
+.top .focus { margin: 0; max-width: none; color: var(--bright); }
+.top .focus::placeholder { color: var(--rail-soft); }
+.top .bar { background: var(--rail-line); }
+.top .bar b { background: var(--rail-ink); }
+.next-up { display: grid; border-radius: 8px; line-height: 1.45; }
+.next-up span { font-size: var(--t-xs); color: var(--rail-soft); }
+.next-up strong { font-weight: 540; font-size: var(--t-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- dialogs ---------- */
 dialog { border: 0; padding: 0; color: var(--ink); max-width: none; max-height: none; }
@@ -361,11 +392,13 @@ dialog::backdrop { background: var(--veil); }
 @media (hover: hover) and (pointer: fine) {
   .btn:not(:disabled):hover { background: color-mix(in oklab, var(--go) 88%, var(--bright)); }
   .btn.quiet:not(:disabled):hover { background: var(--hover); }
+  .top :is(.btn.quiet:not(:disabled), .icon-btn:not(.solid)):hover { background: color-mix(in oklab, #fff 18%, var(--rail)); }
   .btn.danger:hover { background: var(--rose-wash); }
   .rail .add:hover { background: var(--bright-hover); }
   .icon-btn:not(.solid):hover, .mini-grid button:not([aria-pressed='true']):hover { background: var(--hover); }
   .chip:not([aria-pressed='true']):hover { background: var(--hover); }
-  .choice button:hover { color: var(--ink); }
+  .choice button:not([aria-pressed='true']):hover { color: var(--ink); }
+  .top .choice button:not([aria-pressed='true']):hover { color: var(--rail-ink); }
   .rail a:not(.active):hover, .rail-end button:hover { color: var(--rail-ink); }
   .row-body:hover .row-title { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 2px; text-underline-offset: 6px; }
   .is-done .row-body:hover .row-title { text-decoration: line-through; }
@@ -412,6 +445,10 @@ dialog::backdrop { background: var(--veil); }
 .viewer-nav .icon-btn { background: none; }
 .viewer :focus-visible { outline-color: var(--bright); }
 
+/* a small star bursts out of whatever has just been finished */
+.pop::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; pointer-events: none; background: repeating-conic-gradient(from -4deg, var(--c, var(--done)) 0 8deg, #0000 0 45deg); mask: radial-gradient(circle, #0000 54%, #000 56% 69%, #0000 71%); animation: burst 460ms var(--out) forwards; }
+@keyframes burst { from { opacity: 1; transform: scale(0.55); } 55% { opacity: 1; } to { opacity: 0; transform: scale(1.3) rotate(12deg); } }
+@keyframes fold { to { opacity: 0; transform: translateX(-24px); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .btn, .chip, .tick svg, .row-title { transition: background-color 120ms, color 120ms !important; }
