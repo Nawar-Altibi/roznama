@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Data, Goal, Habit, Item } from '../types';
+import { photoIds } from './plan';
 import { adopt, eq, merge, pack, shared, unpack, type Shared } from './sync';
 
 const task = (id: string, x: Partial<Item> = {}): Item => ({ id, kind: 'task', title: id, order: 1, ...x });
@@ -48,6 +49,15 @@ describe('two devices', () => {
       data({ items: [task('t', { steps: [step('a', { doneDays: ['02'] }), step('b', { done: true })] })] }));
     expect(m.items[0].steps!.map((s) => [s.id, s.done])).toEqual([['a', true], ['b', true], ['c', false]]);
     expect(m.items[0].steps![0].doneDays!.toSorted()).toEqual(['01', '02']);
+  });
+  it('keeps the photos each one added, and the ones each one removed stay away', () => {
+    const ph = (...ids: string[]) => ids.map((id) => ({ id, w: 1, h: 1 }));
+    const m = both(data({ items: [task('t', { photos: ph('a', 'b') })], days: { d: { note: 'x' } } }),
+      data({ items: [task('t', { photos: ph('b', 'c') })], days: { d: { note: 'x', photos: ph('n') } } }),
+      data({ items: [task('t', { photos: ph('a', 'b', 'd') })], days: { d: { note: 'y' } } }));
+    expect(m.items[0].photos!.map((p) => p.id).toSorted()).toEqual(['b', 'c', 'd']);
+    expect(m.days.d).toEqual({ note: 'y', photos: ph('n') });
+    expect([...photoIds(m)].toSorted()).toEqual(['b', 'c', 'd', 'n']);
   });
   it('never leaves a task on a day and in a week pool at once', () => {
     const b = data({ items: [task('a', { date: '2026-12-24' })] });

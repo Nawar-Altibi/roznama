@@ -10,8 +10,10 @@ export interface Account {
   /** Why the last try failed, when it is not just the connection. */
   problem: string | null;
   syncedAt: number | null;
+  /** Photos that have not reached the account yet. */
+  photosLeft: number;
 }
-export const useAccount = create<Account>(() => ({ ready: false, user: null, sync: 'idle', problem: null, syncedAt: null }));
+export const useAccount = create<Account>(() => ({ ready: false, user: null, sync: 'idle', problem: null, syncedAt: null, photosLeft: 0 }));
 
 type Cloud = typeof import('./cloud');
 let cloud: Promise<Cloud> | null = null;

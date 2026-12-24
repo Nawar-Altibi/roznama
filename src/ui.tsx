@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type R
 import type { Area, ISO, Item, Period, Step } from './types';
 import { addDays, addMonths, DAYS_SHORT, dayOf, fmtDay, fmtNear, fmtTime, MONTHS, monthGrid, monthOf, num, startOfWeek, todayISO, weekday, yearOf } from './lib/dates';
 import { areaOf, isDone, stepDone, toggleStep } from './lib/plan';
+import { Thumb } from './views/photos';
 import { deleteItem, openSheet, useStore, useUi } from './store';
 
 /** Today's date, refreshed when midnight passes or the app is opened again. */
@@ -165,6 +166,7 @@ export function Row({ item, on, showDate, as: Tag = 'li', children }: { item: It
           {item.repeat && <Repeat2 aria-label="بتتكرر" />}
         </span>
       </button>
+      {!!item.photos?.length && <Thumb photos={item.photos} />}
       {item.star && !done && <Star className="star" aria-label="مهمة" />}
       {children}
       <button className="icon-btn row-del" aria-label={`احذف: ${item.title}`} onClick={() => deleteItem(item, on)}><Trash2 /></button>

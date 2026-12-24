@@ -30,6 +30,10 @@ export const toggleStep = (item: Item, id: string, on: ISO): Step[] =>
     return { ...s, doneDays: days.includes(on) ? days.filter((d) => d !== on) : [...days, on] };
   });
 
+/** Every photo something still points at. */
+export const photoIds = (d: Pick<Data, 'items' | 'projects' | 'days'>): Set<string> =>
+  new Set([...d.items, ...d.projects, ...Object.values(d.days)].flatMap((x) => x.photos ?? []).map((p) => p.id));
+
 const byPlan = (a: Item, b: Item) =>
   (a.time ?? '99').localeCompare(b.time ?? '99') || a.order - b.order;
 

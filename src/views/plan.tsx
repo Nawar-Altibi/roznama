@@ -7,6 +7,7 @@ import { goalPace, goalProgress, inbox, overdue, projectProgress } from '../lib/
 import { openSheet, undoable, useStore } from '../store';
 import { AreaPick, areaColor, AutoText, Choice, Empty, Field, Head, MiniMonth, Pager, Progress, Row, Sheet, StepList, useArea, useToday } from '../ui';
 import { QuickAdd } from '../quick-add';
+import { Photos } from './photos';
 
 const PlanTabs = () => (
   <nav className="subnav" aria-label="الخطة">
@@ -169,6 +170,7 @@ export function ProjectPage() {
           {open.length > 0 && <ul>{open.map((i) => <Row key={i.id} item={i} on={i.repeat ? today : (i.date ?? today)} showDate />)}</ul>}
           {done.length > 0 && <details className="group done-group"><summary>خلص <span>{num(done.length)}</span></summary><ul>{done.map((i) => <Row key={i.id} item={i} on={i.doneOn!} />)}</ul></details>}
           <Field label="ملاحظات"><AutoText className="notes" value={p.notes ?? ''} placeholder="روابط، أفكار، قرارات…" onSave={(notes) => set({ notes: notes || undefined })} /></Field>
+          <Field label="صور" group><Photos value={p.photos} onChange={(photos) => set({ photos })} /></Field>
         </section>
         <aside>
           <Field label="الحالة" group><Choice label="الحالة" value={p.status} options={STATUS} onChange={(status) => set({ status })} /></Field>

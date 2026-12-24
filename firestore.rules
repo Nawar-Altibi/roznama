@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// One document per person, readable and writable by that person alone.
+// Everything a person has sits under their own uid, readable and writable by that person alone.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid} {
@@ -21,6 +21,35 @@ service cloud.firestore {
 
       allow get: if isOwner();
       allow create, update: if isOwner() && isSave();
+
+      // One picture each, already made small by the app.
+      match /photos/{id} {
+        function isPhoto() {
+          let d = request.resource.data;
+          return id.size() <= 64
+            && d.keys().hasOnly(['type', 'data', 'updatedAt'])
+            && d.type in ['image/webp', 'image/jpeg']
+            && d.data is bytes && d.data.size() <= 800000
+            && d.updatedAt == request.time;
+        }
+
+        allow get, delete: if isOwner();
+        allow create, update: if isOwner() && isPhoto();
+      }
+
+      // The last copy of Google's calendar, sent by the phone.
+      match /feeds/google {
+        function isFeed() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['v', 'data', 'updatedAt'])
+            && d.v == 1
+            && d.data is bytes && d.data.size() <= 1000000
+            && d.updatedAt == request.time;
+        }
+
+        allow get: if isOwner();
+        allow create, update: if isOwner() && isFeed();
+      }
     }
   }
 }

@@ -28,7 +28,7 @@ export function eq(a: J, b: J): boolean {
   return x.length === Object.keys(b).length && x.every((k) => k in b && eq((a as Obj)[k], (b as Obj)[k]));
 }
 
-const ROWS = new Set(['items', 'projects', 'goals', 'habits', 'areas', 'steps']);
+const ROWS = new Set(['items', 'projects', 'goals', 'habits', 'areas', 'steps', 'photos']);
 const DAY_LISTS = new Set(['doneDays', 'skip']);
 
 function join(base: J, mine: J, theirs: J, lead: 'mine' | 'theirs', path: string[]): J {

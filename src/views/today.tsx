@@ -9,6 +9,7 @@ import { areaColor, Empty, Head, Pager, Row, useArea, useMedia, useToday, WIDE }
 import { Pad } from '../leaf';
 import { QuickAdd } from '../quick-add';
 import { HabitLine } from './habits';
+import { Picture } from './photos';
 
 export const MOODS = ['', 'صعب', 'ماشي الحال', 'عادي', 'منيح', 'بيجنن'];
 
@@ -129,8 +130,13 @@ const Pull = ({ onClick, label = 'لليوم' }: { onClick: () => void; label?: 
 
 function Look({ iso }: { iso: ISO }) {
   const e = useStore((s) => s.days[iso]);
-  if (!e?.note && !e?.mood) return null;
-  return <div className="look">{e.mood && <strong>كان يوم {MOODS[e.mood]}</strong>}{e.note && <p>{e.note}</p>}</div>;
+  if (!e?.note && !e?.mood && !e?.photos?.length) return null;
+  return (
+    <div className="look">
+      {e.mood && <strong>كان يوم {MOODS[e.mood]}</strong>}{e.note && <p>{e.note}</p>}
+      {!!e.photos?.length && <div className="photos">{e.photos.map((p, i) => <button key={p.id} className="shot" aria-label={`افتح الصورة ${num(i + 1)}`} onClick={() => useUi.setState({ viewer: { photos: e.photos!, at: i } })}><Picture photo={p} /></button>)}</div>}
+    </div>
+  );
 }
 
 function Closed({ iso }: { iso: ISO }) {

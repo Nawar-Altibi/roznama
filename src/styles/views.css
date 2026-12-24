@@ -238,7 +238,7 @@
 }
 @media (min-width: 1280px) {
   /* columns are narrow: the tick colour already says which part of life it is */
-  .week-day .tag { display: none; }
+  .week-day .tag, .week-day .thumb { display: none; }
   .week-day .row { position: relative; }
   .week-day .row-del { position: absolute; inset-inline-end: -4px; top: 2px; width: 30px; height: 30px; background: var(--paper); box-shadow: 0 1px 4px var(--shade); }
   .week-day .row-steps { padding-inline-start: 26px; margin-top: -8px; }

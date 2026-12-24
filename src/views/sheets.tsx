@@ -8,6 +8,7 @@ import { AreaPick, areaColor, AutoText, Choice, DayToggles, Field, Sheet, StepLi
 import { repeatText } from '../quick-add';
 import { GoalSheet } from './plan';
 import { HabitSheet } from './habits';
+import { Photos } from './photos';
 import { MOODS } from './today';
 
 export function Sheets() {
@@ -99,6 +100,7 @@ function ItemSheet({ id, on, onClose }: { id: string; on?: ISO; onClose: () => v
       </div>
       <Field label="المجال" group><AreaPick value={item.areaId ?? area?.id} onChange={(areaId) => set({ areaId })} /></Field>
       <Field label="ملاحظات"><AutoText className="notes" value={item.notes ?? ''} placeholder="تفاصيل، رابط، عنوان…" onSave={(notes) => set({ notes: notes || undefined })} /></Field>
+      <Field label="صور" group><Photos value={item.photos} onChange={(photos) => set({ photos })} /></Field>
     </Sheet>
   );
 }
@@ -170,6 +172,7 @@ function CloseDay({ on, onClose }: { on: ISO; onClose: () => void }) {
         <Choice label="كيف كان يومك" value={entry?.mood ?? 0} onChange={(mood) => s.setDay(on, { mood })} options={MOODS.slice(1).map((m, i) => [i + 1, m] as [number, string])} />
       </Field>
       <Field label="شي بدك تتذكره من اليوم"><AutoText className="notes" value={entry?.note ?? ''} placeholder="جملة وحدة بتكفي." onSave={(note) => s.setDay(on, { note: note || undefined })} /></Field>
+      <Field label="صور من اليوم" group><Photos value={entry?.photos} onChange={(photos) => s.setDay(on, { photos })} /></Field>
     </Sheet>
   );
 }

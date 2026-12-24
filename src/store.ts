@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { Area, Data, DayEntry, Goal, Habit, ISO, Item, Period, Project, Settings } from './types';
+import type { Area, Data, DayEntry, Goal, Habit, ISO, Item, Period, Photo, Project, Settings } from './types';
 import { setDigits, todayISO } from './lib/dates';
 import { clean, merge, type Shared } from './lib/sync';
 import { onPhone } from './native';
@@ -196,11 +196,12 @@ interface Ui {
   sheet: SheetState | null;
   capture: { date?: ISO; time?: string } | null;
   search: boolean;
+  viewer: { photos: Photo[]; at: number } | null;
   /** A repeating item about to be deleted: this day only, or all of it? */
   del: { id: string; on?: ISO } | null;
   toast: { id: number; text: string; undo?: () => void } | null;
 }
-export const useUi = create<Ui>()(() => ({ sheet: null, capture: null, search: false, del: null, toast: null }));
+export const useUi = create<Ui>()(() => ({ sheet: null, capture: null, search: false, viewer: null, del: null, toast: null }));
 export const openSheet = (sheet: SheetState | null) => useUi.setState({ sheet });
 
 export function toast(text: string, undo?: () => void) {

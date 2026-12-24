@@ -13,6 +13,7 @@ import { Month, Week, Year } from './views/calendar';
 import { Goals, ProjectPage, Projects, Tasks } from './views/plan';
 import { Habits } from './views/habits';
 import { SyncMark } from './views/account';
+import { Viewer } from './views/photos';
 import { Settings } from './views/settings';
 import { Setup } from './views/setup';
 import { AskDelete, Sheets } from './views/sheets';
@@ -78,7 +79,7 @@ function Shell() {
       )}
       <main className="page"><Outlet /></main>
       {!wide && <Tabs />}
-      <Sheets /><Capture /><Search /><AskDelete />
+      <Sheets /><Capture /><Search /><AskDelete /><Viewer />
     </div>
   );
 }

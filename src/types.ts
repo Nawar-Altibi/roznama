@@ -26,7 +26,15 @@ export interface Item {
   /** Occurrences removed from a repeating item. */
   skip?: ISO[];
   steps?: Step[];
+  photos?: Photo[];
   order: number;
+}
+
+/** The picture itself is in src/photos.ts, under this id. */
+export interface Photo {
+  id: string;
+  w: number;
+  h: number;
 }
 
 export type ProjectStatus = 'active' | 'idea' | 'paused' | 'done';
@@ -39,6 +47,7 @@ export interface Project {
   goalId?: string;
   status: ProjectStatus;
   due?: ISO;
+  photos?: Photo[];
   order: number;
 }
 
@@ -94,6 +103,7 @@ export interface Area {
 export interface DayEntry {
   mood?: number;
   note?: string;
+  photos?: Photo[];
   closed?: boolean;
 }
 

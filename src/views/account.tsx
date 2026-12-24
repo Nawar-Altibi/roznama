@@ -1,7 +1,7 @@
 import { Cloud, CloudOff, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { accountError, loadCloud, useAccount } from '../account';
-import { fmtTime, num } from '../lib/dates';
+import { count, fmtTime, num } from '../lib/dates';
 import { toast, useStore } from '../store';
 
 /** The sign-in button with its own busy and error states. */
@@ -40,12 +40,13 @@ function ago(at: number, now: number) {
 }
 
 function Status() {
-  const { sync, problem, syncedAt } = useAccount();
+  const { sync, problem, syncedAt, photosLeft } = useAccount();
   const [now, setNow] = useState(Date.now());
   useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, [syncedAt]);
   if (sync === 'error') return <p className="late">{problem}</p>;
   if (sync === 'offline') return <p className="sync-line"><CloudOff aria-hidden />ما في إنترنت. كمّل شغلك، وبيتزامن لحاله لما يرجع.</p>;
   if (sync === 'busy' && !syncedAt) return <p className="sync-line"><Cloud aria-hidden />عم يتزامن…</p>;
+  if (photosLeft) return <p className="sync-line"><Cloud aria-hidden />{count(photosLeft, 'ضل صورة وحدة عم تطلع', 'ضل صورتين عم يطلعوا', 'صور ضلّوا عم يطلعوا')} لحسابك…</p>;
   return syncedAt && <p className="sync-line"><Cloud aria-hidden />كل شي محفوظ بحسابك، آخر مزامنة {ago(syncedAt, now)}.</p>;
 }
 

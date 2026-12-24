@@ -32,7 +32,7 @@ export function Settings() {
       <section><h2>المجالات</h2><AreaList /></section>
       <section>
         <h2>بياناتك</h2>
-        <p className="muted">{s.owner ? 'بياناتك بحسابك وعلى هالجهاز. ونزّل نسخة كل فترة، بترجّعك لورا إذا انحذف شي بالغلط.' : 'كل شي محفوظ بهالجهاز بس. نزّل نسخة كل فترة، وافتحها بجهاز تاني إذا بدك تنقلها.'}</p>
+        <p className="muted">{s.owner ? 'بياناتك بحسابك وعلى هالجهاز. ونزّل نسخة كل فترة، بترجّعك لورا إذا انحذف شي بالغلط. الصور مو بالملف: بتضل بحسابك، ويلي بتنشال بتنمسح منه بعد شهر.' : 'كل شي محفوظ بهالجهاز بس. نزّل نسخة كل فترة، وافتحها بجهاز تاني إذا بدك تنقلها. الصور مو بالملف.'}</p>
         <div className="chips">
           <button className="btn" onClick={() => void downloadBackup()}><Download aria-hidden />نزّل نسخة</button>
           <button className="btn quiet" onClick={() => file.current?.click()}><Upload aria-hidden />رجّع نسخة</button>

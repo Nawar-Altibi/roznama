@@ -1,11 +1,14 @@
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut as authSignOut } from 'firebase/auth';
-import { Bytes, connectFirestoreEmulator, doc, getFirestore, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { Bytes, connectFirestoreEmulator, deleteDoc, doc, getFirestore, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { accountError, useAccount } from './account';
 import { EMULATOR, firebaseConfig } from './firebase-config';
 import { alarms } from './lib/remind';
 import { adopt, eq, merge, pack, shared, unpack, type Shared } from './lib/sync';
+import { box } from './lib/box';
+import { photoIds } from './lib/plan';
 import { onPhone } from './native';
+import { forgetPhotos, sweep, type Kept } from './photos';
 import { emptyData, parseData, snapshot, useStore } from './store';
 
 const app = initializeApp(firebaseConfig);
@@ -45,8 +48,66 @@ async function read(d: Record<string, unknown>): Promise<Shared> {
 export function sync(): Promise<boolean> {
   clearTimeout(timer);
   timer = undefined;
-  running ??= run().finally(() => { running = null; });
+  running ??= run().then((found) => { void sendPhotos().catch(() => {}); return found; }).finally(() => { running = null; });
   return running;
+}
+
+/* ---------- photos, each its own document beside the planner ---------- */
+
+const photoRef = (uid: string, id: string) => doc(db, 'users', uid, 'photos', id);
+const sent = new Set<string>();
+let sending: Promise<void> | null = null;
+let swept = false;
+
+/** Takes up every photo that is only on this device. Rejects if one could not go. */
+function sendPhotos(): Promise<void> {
+  sending ??= send().finally(() => { sending = null; });
+  return sending;
+}
+
+async function send() {
+  const uid = auth.currentUser?.uid;
+  if (!uid || uid !== useStore.getState().owner) return;
+  const waiting = () => [...photoIds(useStore.getState())].filter((id) => !sent.has(id));
+  try {
+    for (let left = waiting(); left.length; left = waiting()) { // looked at again each time: more may be added meanwhile
+      const id = left[0];
+      const kept = await box.get<Kept>('photos', id);
+      if (kept && !kept.up) {
+        useAccount.setState({ photosLeft: left.length });
+        const data = Bytes.fromUint8Array(new Uint8Array(await kept.blob.arrayBuffer()));
+        // A transaction, because a plain write waits for ever when the connection is gone.
+        await runTransaction(db, async (tx) => { tx.set(photoRef(uid, id), { type: kept.blob.type, data, updatedAt: serverTimestamp() }); });
+        await box.set('photos', id, { ...kept, up: true } satisfies Kept);
+      }
+      sent.add(id);
+    }
+    useAccount.setState({ photosLeft: 0 });
+  } catch (e) {
+    clearTimeout(timer);
+    timer = setTimeout(quietly, RETRY);
+    throw e;
+  }
+  if (!swept) {
+    swept = true;
+    void sweep((id) => deleteDoc(photoRef(uid, id))).catch(() => {});
+  }
+}
+
+/** Calls back once with the photo, now or whenever the device that has it sends it. */
+export function watchPhoto(id: string, got: (blob: Blob) => void): () => void {
+  let stop = () => {};
+  let on = true;
+  void auth.authStateReady().then(() => {
+    const uid = auth.currentUser?.uid;
+    if (!on || !uid) return;
+    stop = onSnapshot(photoRef(uid, id), (d) => {
+      if (!d.exists()) return;
+      stop();
+      got(new Blob([(d.data().data as Bytes).toUint8Array() as Uint8Array<ArrayBuffer>], { type: String(d.data().type) }));
+    }, () => {});
+  });
+  return () => { on = false; stop(); };
 }
 
 async function run(): Promise<boolean> {
@@ -124,7 +185,7 @@ function listen() {
 
 function showUser() {
   const user = auth.currentUser;
-  useAccount.setState({ ready: true, user: user && { uid: user.uid, email: user.email ?? '' }, ...(user ? {} : { sync: 'idle', problem: null, syncedAt: null }) });
+  useAccount.setState({ ready: true, user: user && { uid: user.uid, email: user.email ?? '' }, ...(user ? {} : { sync: 'idle', problem: null, syncedAt: null, photosLeft: 0 }) });
 }
 
 onAuthStateChanged(auth, (user) => {
@@ -174,12 +235,15 @@ export async function signIn(): Promise<{ found: boolean }> {
 export async function signOut(): Promise<void> {
   if (running) await running.catch(() => {});
   if (unsaved()) await sync();
+  await sendPhotos();
   closing = true;
   try {
     clearTimeout(timer);
     stop();
     await leave();
     useStore.getState().unlink();
+    sent.clear();
+    await forgetPhotos();
   } finally {
     closing = false;
   }
