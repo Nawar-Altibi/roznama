@@ -1,0 +1,342 @@
+import { Check, ChevronLeft, ChevronRight, Repeat2, Star, X } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import type { Area, ISO, Item, Period } from './types';
+import { addDays, addMonths, DAYS_SHORT, dayOf, fmtDay, fmtNear, fmtTime, MONTHS, monthGrid, monthOf, num, startOfWeek, todayISO, weekday, yearOf } from './lib/dates';
+import { areaOf, isDone } from './lib/plan';
+import { openSheet, useStore, useUi } from './store';
+
+/** Today's date, refreshed when midnight passes or the app is opened again. */
+export function useToday(): ISO {
+  const [today, set] = useState(todayISO);
+  useEffect(() => {
+    const check = () => set(todayISO());
+    const t = setInterval(check, 30_000);
+    document.addEventListener('visibilitychange', check);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', check); };
+  }, []);
+  return today;
+}
+
+export function useMedia(query: string): boolean {
+  const [on, set] = useState(() => matchMedia(query).matches);
+  useEffect(() => {
+    const m = matchMedia(query);
+    const f = () => set(m.matches);
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, [query]);
+  return on;
+}
+export const WIDE = '(min-width: 1000px)';
+
+export const areaColor = (a?: Area): string => (a ? `var(--a${a.color % 6})` : 'var(--soft)');
+export function useArea(x: { areaId?: string; projectId?: string; goalId?: string }): Area | undefined {
+  return useStore((s) => {
+    const id = areaOf(s, x);
+    return s.areas.find((a) => a.id === id);
+  });
+}
+
+/* ---------- layout pieces ---------- */
+
+export function Head({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
+  return (
+    <header className="head">
+      <div>
+        <h1>{title}</h1>
+        {sub && <p className="muted">{sub}</p>}
+      </div>
+      {children && <div className="head-actions">{children}</div>}
+    </header>
+  );
+}
+
+/** Back and forward in time. In Arabic the past sits on the right. */
+export function Pager({ onMove, onNow, nowLabel, isNow, what }: { onMove: (n: 1 | -1) => void; onNow: () => void; nowLabel: string; isNow: boolean; what: string }) {
+  return (
+    <div className="pager">
+      <button className="icon-btn" onClick={() => onMove(-1)} aria-label={`${what} السابق`}><ChevronRight /></button>
+      <button className="btn quiet" onClick={onNow} disabled={isNow}>{nowLabel}</button>
+      <button className="icon-btn" onClick={() => onMove(1)} aria-label={`${what} الجاي`}><ChevronLeft /></button>
+    </div>
+  );
+}
+
+export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+  return <div className="empty"><strong>{title}</strong>{children && <p>{children}</p>}</div>;
+}
+
+export function Choice<T extends string | number>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="choice" role="group" aria-label={label}>
+      {options.map(([v, text]) => (
+        <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>{text}</button>
+      ))}
+    </div>
+  );
+}
+
+export function Field({ label, children, group }: { label: string; children: ReactNode; group?: boolean }) {
+  const Tag = group ? 'div' : 'label';
+  return <Tag className="field" {...(group ? { role: 'group', 'aria-label': label } : {})}><span>{label}</span>{children}</Tag>;
+}
+
+/** A progress bar with a tick where the calendar says you should be. */
+export function Progress({ ratio, pace, color, label }: { ratio: number; pace?: number; color?: string; label: string }) {
+  return (
+    <div className="bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)} style={{ '--c': color } as CSSProperties}>
+      <i style={{ transform: `scaleX(${ratio})` }} />
+      {pace !== undefined && pace > 0 && pace < 1 && ratio < 1 && <b style={{ insetInlineStart: `${pace * 100}%` }} title={`المفروض توصل لهون اليوم: ${num(Math.round(pace * 100))}٪`} />}
+    </div>
+  );
+}
+
+/* ---------- text that saves itself ---------- */
+
+export function AutoText({ value, onSave, required, className, ...rest }: {
+  value: string; onSave: (v: string) => void; required?: boolean; className?: string; placeholder?: string; 'aria-label'?: string; autoFocus?: boolean; maxLength?: number;
+}) {
+  const [text, setText] = useState(value);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const latest = useRef({ text, value, onSave });
+  latest.current = { text, value, onSave };
+  // A new value from elsewhere shows, unless something is being typed here.
+  const shown = useRef(value);
+  useEffect(() => {
+    if (latest.current.text === shown.current || document.activeElement !== ref.current) setText(value);
+    shown.current = value;
+  }, [value]);
+  const save = () => {
+    const { text: t, value: v, onSave: f } = latest.current;
+    const clean = t.trim();
+    if (required && !clean) setText(v);
+    else if (clean !== v) f(clean);
+  };
+  // Closing the sheet unmounts the field before it blurs, so save then too.
+  useEffect(() => () => {
+    const { text: t, value: v, onSave: f } = latest.current;
+    const clean = t.trim();
+    if (clean !== v && (clean || !required)) f(clean);
+  }, [required]);
+  return (
+    <textarea
+      ref={ref} rows={1} className={`auto ${className ?? ''}`} value={text} {...rest}
+      onChange={(e) => setText(e.target.value)} onBlur={save}
+      onKeyDown={(e) => { if (e.key === 'Enter' && (required || e.ctrlKey)) { e.preventDefault(); e.currentTarget.blur(); } }}
+    />
+  );
+}
+
+/** Focus line for a week, a month or a year. */
+export function Focus({ id, placeholder, label }: { id: string; placeholder: string; label: string }) {
+  const focus = useStore((s) => (s.periods[id] as Period | undefined)?.focus ?? '');
+  const save = useStore((s) => s.setPeriod);
+  return <AutoText key={id} className="focus" value={focus} placeholder={placeholder} aria-label={label} maxLength={140} onSave={(v) => save(id, { focus: v })} />;
+}
+
+/* ---------- task row ---------- */
+
+export function Tick({ on, onToggle, label, color }: { on: boolean; onToggle: () => void; label: string; color?: string }) {
+  return (
+    <button className="tick" role="checkbox" aria-checked={on} aria-label={label} onClick={onToggle} style={{ '--c': color } as CSSProperties}>
+      <svg viewBox="0 0 24 24" aria-hidden><path d="M6 12.5l4 4 8-9" pathLength={1} /></svg>
+    </button>
+  );
+}
+
+export function Row({ item, on, showDate, as: Tag = 'li', children }: { item: Item; on: ISO; showDate?: boolean; as?: 'li' | 'div'; children?: ReactNode }) {
+  const toggle = useStore((s) => s.toggleItem);
+  const project = useStore((s) => s.projects.find((p) => p.id === item.projectId));
+  const area = useArea(item);
+  const today = useToday();
+  const done = isDone(item, on);
+  return (
+    <Tag className={`row ${done ? 'is-done' : ''} ${item.star ? 'is-star' : ''}`}>
+      {item.kind === 'task'
+        ? <Tick on={done} onToggle={() => toggle(item.id, on)} label={`خلّصت: ${item.title}`} color={area && areaColor(area)} />
+        : <i className="event-mark" style={{ background: areaColor(area) }} />}
+      <button className="row-body" onClick={() => openSheet({ type: 'item', id: item.id, on })}>
+        <span className="row-title">{item.title}</span>
+        <span className="row-meta">
+          {item.time && <span>{fmtTime(item.time)}</span>}
+          {showDate && item.date && <span className={item.date < today && !done ? 'late' : ''}>{fmtNear(item.date, today)}</span>}
+          {showDate && !item.date && item.week && <span>أسبوع {fmtDay(item.week)}</span>}
+          {(project || area) && <span className="tag" style={{ '--c': areaColor(area) } as CSSProperties}>{project?.title ?? area?.name}</span>}
+          {item.repeat && <Repeat2 aria-label="بتتكرر" />}
+        </span>
+      </button>
+      {item.star && !done && <Star className="star" aria-label="مهمة" />}
+      {children}
+    </Tag>
+  );
+}
+
+/* ---------- dates ---------- */
+
+export function MiniMonth({ value, onPick }: { value?: ISO; onPick: (d: ISO) => void }) {
+  const today = useToday();
+  const weekStart = useStore((s) => s.settings.weekStart);
+  const [view, setView] = useState(value ?? today);
+  const [y, m] = [yearOf(view), monthOf(view)];
+  return (
+    <div className="mini">
+      <div className="mini-head">
+        <button type="button" className="icon-btn" aria-label="الشهر السابق" onClick={() => setView(addMonths(view, -1))}><ChevronRight /></button>
+        <strong>{MONTHS[m]} {num(y)}</strong>
+        <button type="button" className="icon-btn" aria-label="الشهر الجاي" onClick={() => setView(addMonths(view, 1))}><ChevronLeft /></button>
+      </div>
+      <div className="mini-grid">
+        {Array.from({ length: 7 }, (_, i) => <span key={i} className="muted">{DAYS_SHORT[(weekStart + i) % 7].slice(0, 2)}</span>)}
+        {monthGrid(y, m, weekStart).map((d) => (
+          <button
+            type="button" key={d} aria-label={fmtDay(d, true)} aria-pressed={d === value}
+            className={`${monthOf(d) !== m ? 'out' : ''} ${d === today ? 'now' : ''}`} onClick={() => onPick(d)}
+          >{num(dayOf(d))}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function WhenPick({ date, week, onChange }: { date?: ISO; week?: ISO; onChange: (v: { date?: ISO; week?: ISO }) => void }) {
+  const today = useToday();
+  const weekStart = useStore((s) => s.settings.weekStart);
+  const [open, setOpen] = useState(false);
+  const thisWeek = startOfWeek(today, weekStart);
+  const quick: [string, { date?: ISO; week?: ISO }][] = [
+    ['اليوم', { date: today }],
+    ['بكرا', { date: addDays(today, 1) }],
+    ['هالأسبوع', { week: thisWeek }],
+    ['الأسبوع الجاي', { week: addDays(thisWeek, 7) }],
+    ['بلا موعد', {}],
+  ];
+  const isOn = (v: { date?: ISO; week?: ISO }) => v.date === date && v.week === week;
+  const custom = !quick.some(([, v]) => isOn(v));
+  return (
+    <div>
+      <div className="chips">
+        {quick.map(([text, v]) => (
+          <button type="button" className="chip" key={text} aria-pressed={isOn(v)} onClick={() => { onChange({ date: undefined, week: undefined, ...v }); setOpen(false); }}>{text}</button>
+        ))}
+        <button type="button" className="chip" aria-pressed={custom} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {custom && date ? `${DAYS_SHORT[weekday(date)]} ${fmtDay(date)}` : custom && week ? `أسبوع ${fmtDay(week)}` : 'يوم تاني'}
+        </button>
+      </div>
+      {open && <MiniMonth value={date} onPick={(d) => { onChange({ date: d, week: undefined }); setOpen(false); }} />}
+    </div>
+  );
+}
+
+export function DayToggles({ value, onChange }: { value: number[]; onChange: (d: number[]) => void }) {
+  const weekStart = useStore((s) => s.settings.weekStart);
+  return (
+    <div className="chips tight">
+      {Array.from({ length: 7 }, (_, i) => (weekStart + i) % 7).map((d) => (
+        <button
+          type="button" key={d} className="chip" aria-pressed={value.includes(d)}
+          onClick={() => onChange(value.includes(d) ? value.filter((x) => x !== d) : [...value, d].sort())}
+        >{DAYS_SHORT[d]}</button>
+      ))}
+    </div>
+  );
+}
+
+export function AreaPick({ value, onChange }: { value?: string; onChange: (id?: string) => void }) {
+  const areas = useStore((s) => s.areas);
+  return (
+    <div className="chips">
+      {areas.map((a) => (
+        <button
+          type="button" key={a.id} className="chip dot" aria-pressed={a.id === value} style={{ '--c': areaColor(a) } as CSSProperties}
+          onClick={() => onChange(a.id === value ? undefined : a.id)}
+        >{a.name}</button>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- sheet: a side panel on desktop, a bottom sheet on a phone ---------- */
+
+export function Sheet({ title, onClose, children, footer, kind = 'side' }: {
+  title: string; onClose: () => void; children: ReactNode; footer?: (close: (then?: () => void) => void) => ReactNode; kind?: 'side' | 'center';
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const closing = useRef(false);
+  const close = (then?: () => void) => {
+    if (closing.current) return;
+    closing.current = true;
+    if (ref.current) { ref.current.style.transform = ''; ref.current.dataset.closing = ''; }
+    setTimeout(() => { onClose(); then?.(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
+  };
+  useEffect(() => {
+    const d = ref.current!;
+    if (!d.open) d.showModal();
+    // Start on the heading: no stray ring on the close button, no keyboard popping up on a phone.
+    d.querySelector('h2')?.focus();
+    return () => d.close();
+  }, []);
+
+  /* Drag the header down to dismiss. While the finger is down the sheet is the finger. */
+  const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
+  const phone = () => !matchMedia(WIDE).matches;
+  return (
+    <dialog
+      ref={ref} className={`sheet ${kind}`} aria-label={title}
+      onCancel={(e) => { e.preventDefault(); close(); }}
+      onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}
+    >
+      <div className="sheet-in">
+        <header
+          onPointerDown={(e) => {
+            if (!phone() || (e.target as Element).closest('button')) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            drag.current = { y: e.clientY, t: e.timeStamp, dy: 0 };
+            ref.current!.style.transition = 'none';
+          }}
+          onPointerMove={(e) => {
+            if (!drag.current) return;
+            const dy = e.clientY - drag.current.y;
+            drag.current.dy = dy;
+            ref.current!.style.transform = `translateY(${dy > 0 ? dy : dy * 0.15}px)`;
+          }}
+          onPointerUp={(e) => {
+            const g = drag.current;
+            if (!g) return;
+            drag.current = null;
+            ref.current!.style.transition = '';
+            const speed = g.dy / Math.max(1, e.timeStamp - g.t);
+            if (g.dy > 140 || (g.dy > 24 && speed > 0.5)) close();
+            else ref.current!.style.transform = '';
+          }}
+          onPointerCancel={() => { drag.current = null; ref.current!.style.transition = ''; ref.current!.style.transform = ''; }}
+        >
+          <h2 tabIndex={-1}>{title}</h2>
+          <button className="icon-btn" onClick={() => close()} aria-label="سكّر"><X /></button>
+        </header>
+        <div className="sheet-body">{children}</div>
+        {footer && <footer>{footer(close)}</footer>}
+      </div>
+    </dialog>
+  );
+}
+
+export function Toast() {
+  const t = useUi((s) => s.toast);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!t) return;
+    ref.current?.showPopover?.();
+    const id = setTimeout(() => useUi.setState({ toast: null }), t.undo ? 7000 : 3500);
+    return () => clearTimeout(id);
+  }, [t]);
+  return (
+    <div role="status" aria-live="polite">
+      {t && (
+        <div className="toast" key={t.id} ref={ref} popover="manual">
+          <Check aria-hidden /><span>{t.text}</span>
+          {t.undo && <button onClick={() => { t.undo!(); useUi.setState({ toast: null }); }}>تراجع</button>}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,121 @@
+/** A local calendar day, YYYY-MM-DD. Plain strings sort and compare correctly. */
+export type ISO = string;
+
+export type Repeat = { every: 'day' | 'week' | 'month' | 'year'; days?: number[] };
+
+/** A task (you tick it) or an event (it happens at a time). */
+export interface Item {
+  id: string;
+  kind: 'task' | 'event';
+  title: string;
+  notes?: string;
+  date?: ISO;
+  /** Planned for a week but no day chosen yet: the first day of that week. */
+  week?: ISO;
+  time?: string;
+  minutes?: number;
+  star?: boolean;
+  projectId?: string;
+  goalId?: string;
+  areaId?: string;
+  repeat?: Repeat;
+  /** The day it was finished (one-off tasks). */
+  doneOn?: ISO;
+  /** Days finished (repeating tasks). */
+  doneDays?: ISO[];
+  /** Occurrences removed from a repeating item. */
+  skip?: ISO[];
+  order: number;
+}
+
+export type ProjectStatus = 'active' | 'idea' | 'paused' | 'done';
+
+export interface Project {
+  id: string;
+  title: string;
+  notes?: string;
+  areaId?: string;
+  goalId?: string;
+  status: ProjectStatus;
+  due?: ISO;
+  order: number;
+}
+
+export interface Step {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
+export interface Goal {
+  id: string;
+  title: string;
+  why?: string;
+  areaId?: string;
+  year: number;
+  /** The quarter you aim to finish in; empty means the whole year. */
+  quarter?: 1 | 2 | 3 | 4;
+  /** number: you count it. steps: a checklist. habit: a habit counts it for you. */
+  measure: 'number' | 'steps' | 'habit';
+  target?: number;
+  current?: number;
+  unit?: string;
+  steps?: Step[];
+  habitId?: string;
+  order: number;
+}
+
+export interface Habit {
+  id: string;
+  title: string;
+  areaId?: string;
+  /** Weekdays it is due on, 0 = Sunday. */
+  days: number[];
+  /** How many times a day counts as done. */
+  times: number;
+  unit?: string;
+  start: ISO;
+  archived?: boolean;
+  order: number;
+}
+
+export interface Area {
+  id: string;
+  name: string;
+  /** Index into the area palette (--a0 … --a5). */
+  color: number;
+}
+
+export interface DayEntry {
+  mood?: number;
+  note?: string;
+  closed?: boolean;
+}
+
+/** Focus and look-back for a week (w:2026-12-26), month (m:2026-12) or year (y:2027). */
+export interface Period {
+  focus?: string;
+  note?: string;
+  reviewed?: boolean;
+}
+
+export interface Settings {
+  theme: 'auto' | 'light' | 'dark';
+  digits: 'arab' | 'latn';
+  weekStart: 6 | 0 | 1;
+  remind: boolean;
+}
+
+export interface Data {
+  items: Item[];
+  projects: Project[];
+  goals: Goal[];
+  habits: Habit[];
+  areas: Area[];
+  logs: Record<string, Record<ISO, number>>;
+  days: Record<ISO, DayEntry>;
+  periods: Record<string, Period>;
+  settings: Settings;
+  /** False until the first-run setup is finished or skipped. */
+  started: boolean;
+}

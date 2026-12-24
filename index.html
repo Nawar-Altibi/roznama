@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#e3eac8" />
+    <meta name="description" content="أهدافك ومهامك وعاداتك ومواعيدك، ورقة ورقة" />
+    <title>روزنامة</title>
+    <script>
+      // Theme before the first paint, so night users never see a flash.
+      try { var t = JSON.parse(localStorage.getItem('roznama')).state.settings.theme; } catch (e) {}
+      document.documentElement.dataset.theme =
+        t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
