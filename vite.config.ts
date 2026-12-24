@@ -17,8 +17,8 @@ export default defineConfig({
         description: 'أهدافك ومهامك وعاداتك ومواعيدك، ورقة ورقة',
         lang: 'ar',
         dir: 'rtl',
-        theme_color: '#2a1430',
-        background_color: '#e3eac8',
+        theme_color: '#00343d',
+        background_color: '#e7eff0',
         display: 'standalone',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

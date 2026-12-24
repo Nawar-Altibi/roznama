@@ -1,46 +1,48 @@
-/* Aleppo pistachio: the green nut, its rosy husk, and an aubergine ink. */
+/* Damascus qashani tile: petrol glaze, porcelain ground, apricot light, and pomegranate for today and Friday.
+   The six area colours stay apart for colour-blind eyes as well, so change them as a set. */
 :root {
-  --ground: #e3eac8;
-  --hover: #d5dfb2;
-  --line: #c3cf9e;
-  --sheet: #f4f7e9;
+  --ground: #e7eff0;
+  --hover: #d4dfe0;
+  --line: #c5d0d1;
+  --sheet: #f2f7f7;
   --paper: #ffffff;
-  --paper-edge: #cfd9ab;
+  --paper-edge: #c8d3d5;
   --field: #ffffff;
-  --ink: #2a1430;
-  --soft: #655070;
-  --rail: #2a1430;
-  --rail-ink: #dbe6b0;
-  --rail-soft: #b5a3bd;
-  --rail-line: #46304e;
-  --go: #2a1430;
-  --go-ink: #e6eecb;
-  --nut: #c9db86;
-  --nut-ink: #2a1430;
-  --done: #5b7818;
+  --ink: #01282f;
+  --soft: #476167;
+  --rail: #00343d;
+  --rail-ink: #f4e5d2;
+  --rail-soft: #95b4bb;
+  --rail-line: #2a5159;
+  --go: #00343d;
+  --go-ink: #faf0e3;
+  --bright: #fbbe68;
+  --bright-ink: #00242b;
+  --bright-hover: #ffd093;
+  --done: #007465;
   --done-ink: #ffffff;
-  --done-text: #4a6310;
+  --done-text: #006154;
   --on-rose: #ffffff;
-  --rose: #c93a63;
-  --rose-ink: #ad2450;
-  --rose-wash: #f3d9d6;
-  --veil: #232a1080;
-  --shade: #2a14301f;
+  --rose: #c42e47;
+  --rose-ink: #ac0b34;
+  --rose-wash: #fbd7d8;
+  --veil: #06262c80;
+  --shade: #00343d1f;
 
   /* life areas */
-  --a0: #7f9f2b;
-  --a1: #b92f59;
-  --a2: #2f78b4;
-  --a3: #d07a22;
-  --a4: #7b3f94;
-  --a5: #159080;
+  --a0: #176710;
+  --a1: #be2f5a;
+  --a2: #2e7ac7;
+  --a3: #c47212;
+  --a4: #723294;
+  --a5: #009a94;
 
   /* a day's score, one hue from pale to deep */
-  --l0: #d3ddb0;
-  --l1: #b5c97a;
-  --l2: #8fac3f;
-  --l3: #668420;
-  --l4: #3f560c;
+  --l0: #d0dcdd;
+  --l1: #96cabf;
+  --l2: #56aa9a;
+  --l3: #0e8071;
+  --l4: #005146;
 
   --f-ui: 'Alexandria Variable', system-ui, sans-serif;
   --f-big: 'Lalezar', 'Alexandria Variable', sans-serif;
@@ -57,39 +59,39 @@
   color-scheme: light;
 }
 :root[data-theme='dark'] {
-  --ground: #1a0f20;
-  --hover: #2a1a33;
-  --line: #3c2947;
-  --sheet: #241530;
-  --paper: #35223f;
-  --paper-edge: #4b3458;
-  --field: #1a0f20;
-  --ink: #eef2df;
-  --soft: #b3a3bb;
-  --rail: #120916;
-  --rail-line: #2f1d38;
-  --go: #c9db86;
-  --go-ink: #1a0f20;
-  --done: #b9d169;
-  --done-ink: #1a0f20;
-  --done-text: #b9d169;
-  --on-rose: #1a0f20;
-  --rose: #e0567f;
-  --rose-ink: #f2809f;
-  --rose-wash: #4a1f36;
-  --veil: #0a040dbf;
+  --ground: #02171b;
+  --hover: #0e272c;
+  --line: #1c383d;
+  --sheet: #072025;
+  --paper: #153136;
+  --paper-edge: #29454b;
+  --field: #02171b;
+  --ink: #f5ede4;
+  --soft: #98b2b7;
+  --rail: #000e12;
+  --rail-line: #10292e;
+  --go: #fbbe68;
+  --go-ink: #02171b;
+  --done: #78d1c0;
+  --done-ink: #02171b;
+  --done-text: #83d7c6;
+  --on-rose: #011216;
+  --rose: #ee6472;
+  --rose-ink: #f9878e;
+  --rose-wash: #572126;
+  --veil: #000406bf;
   --shade: #00000066;
-  --a0: #86a63a;
-  --a1: #dc5a80;
-  --a2: #4a92cf;
-  --a3: #c97a2a;
-  --a4: #a067bd;
-  --a5: #2a9d8c;
-  --l0: #33233c;
-  --l1: #46542a;
-  --l2: #6a8433;
-  --l3: #94b248;
-  --l4: #c9db86;
+  --a0: #72b76a;
+  --a1: #d14f70;
+  --a2: #5fa2ec;
+  --a3: #c3782b;
+  --a4: #a066c2;
+  --a5: #39b3ad;
+  --l0: #112b30;
+  --l1: #254d46;
+  --l2: #36796d;
+  --l3: #56aa9a;
+  --l4: #86dac9;
   color-scheme: dark;
 }
 
@@ -107,7 +109,7 @@ body {
   overflow-x: clip;
   accent-color: var(--rose);
 }
-::selection { background: var(--nut); color: var(--nut-ink); }
+::selection { background: var(--bright); color: var(--bright-ink); }
 h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
 ul { list-style: none; }
 h1, .page-title { font: 400 var(--t-2xl) / 1.2 var(--f-big); text-wrap: balance; }
@@ -189,9 +191,9 @@ select option { background: var(--sheet); color: var(--ink); }
 /* ---------- shell ---------- */
 .shell { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: 100dvh; }
 .rail { position: sticky; top: 0; height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; padding: 24px 14px 18px; background: var(--rail); color: var(--rail-ink); }
-.rail :focus-visible { outline-color: var(--nut); }
+.rail :focus-visible { outline-color: var(--bright); }
 .brand { font: 400 1.75rem / 1 var(--f-big); padding-inline: 10px; }
-.rail .add { background: var(--nut); color: var(--nut-ink); justify-content: flex-start; }
+.rail .add { background: var(--bright); color: var(--bright-ink); justify-content: flex-start; }
 /* kbd is left-to-right, so its logical margins are flipped; use the physical side */
 .rail kbd { margin-right: auto; }
 .rail .add kbd { opacity: 0.7; }
@@ -199,7 +201,7 @@ select option { background: var(--sheet); color: var(--ink); }
 .rail > div:not(.rail-end) + div:not(.rail-end) { border-top: 1px solid var(--rail-line); padding-top: 20px; }
 .rail-end { margin-top: auto; }
 .rail a, .rail-end button { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: var(--r); text-decoration: none; color: var(--rail-soft); transition: background-color 140ms, color 140ms; }
-.rail a.active { background: color-mix(in oklab, var(--nut) 17%, var(--rail)); color: var(--rail-ink); font-weight: 520; }
+.rail a.active { background: color-mix(in oklab, #fff 11%, var(--rail)); color: var(--rail-ink); font-weight: 520; }
 .rail-end kbd { opacity: 0.75; }
 .sync-mark { width: 9px; height: 9px; border-radius: 50%; background: var(--rose); margin-inline-start: auto; }
 .icon-btn { position: relative; }
@@ -318,14 +320,14 @@ dialog::backdrop { background: var(--veil); }
 .none { padding: 14px; }
 
 .toast { position: fixed; inset: auto auto 28px 28px; margin: 0; border: 0; display: flex; align-items: center; gap: 12px; max-width: min(440px, calc(100vw - 24px)); padding: 13px 18px; border-radius: 12px; background: var(--rail); color: var(--rail-ink); box-shadow: 0 10px 30px var(--veil); transition: transform 320ms var(--out), opacity 200ms; }
-.toast button { font-weight: 620; color: var(--nut); padding: 6px 8px; margin-block: -6px; }
+.toast button { font-weight: 620; color: var(--bright); padding: 6px 8px; margin-block: -6px; }
 @starting-style { .toast { transform: translateY(16px); opacity: 0; } }
 
 @media (hover: hover) and (pointer: fine) {
-  .btn:not(:disabled):hover { background: color-mix(in oklab, var(--go) 88%, var(--nut)); }
+  .btn:not(:disabled):hover { background: color-mix(in oklab, var(--go) 88%, var(--bright)); }
   .btn.quiet:not(:disabled):hover { background: var(--hover); }
   .btn.danger:hover { background: var(--rose-wash); }
-  .rail .add:hover { background: #d8e79c; }
+  .rail .add:hover { background: var(--bright-hover); }
   .icon-btn:not(.solid):hover, .mini-grid button:not([aria-pressed='true']):hover { background: var(--hover); }
   .chip:not([aria-pressed='true']):hover { background: var(--hover); }
   .choice button:hover { color: var(--ink); }
@@ -351,11 +353,11 @@ dialog::backdrop { background: var(--veil); }
   .tabs { position: fixed; inset: auto 0 0; z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--rail); color: var(--rail-soft); }
   .tabs a { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 52px; font-size: 0.72rem; text-decoration: none; border-radius: var(--r); }
   .tabs a svg { width: 22px; height: 22px; }
-  .tabs a.active { color: var(--nut); font-weight: 560; }
-  .tab-add { justify-self: center; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--nut); color: var(--nut-ink); transition: transform 140ms var(--out); }
+  .tabs a.active { color: var(--bright); font-weight: 560; }
+  .tab-add { justify-self: center; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--bright); color: var(--bright-ink); transition: transform 140ms var(--out); }
   .tab-add:active { transform: scale(0.94); }
   .tab-add svg { width: 26px; height: 26px; }
-  .tabs :focus-visible { outline-color: var(--nut); }
+  .tabs :focus-visible { outline-color: var(--bright); }
   h1, .page-title, .auto.page-title { font-size: 1.8rem; }
 
   .sheet { inset: auto 0 0; width: 100vw; height: auto; max-height: 92dvh; border-radius: 20px 20px 0 0; transition-duration: 420ms; }

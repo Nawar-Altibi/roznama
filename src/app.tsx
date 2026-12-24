@@ -135,7 +135,7 @@ export function App() {
   useEffect(() => {
     const dark = theme === 'dark' || (theme === 'auto' && night);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#1a0f20' : '#e3eac8');
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#02171b' : '#e7eff0');
   }, [theme, night]);
   return (
     <HashRouter key={digits}>

@@ -72,7 +72,7 @@
 .week-day header .icon-btn { width: 36px; height: 36px; color: var(--soft); }
 .week-day > ul { flex: 1; }
 .week-day footer { padding: 8px 4px 0; font-size: var(--t-xs); color: var(--soft); }
-.over { background: var(--nut) !important; color: var(--nut-ink); }
+.over { background: var(--bright) !important; color: var(--bright-ink); }
 .compact .row { min-height: 0; align-items: flex-start; gap: 0; border: 0; }
 .week-day .row-meta svg { display: none; }
 .compact .tick { width: 28px; height: 34px; margin-inline-start: -4px; }
