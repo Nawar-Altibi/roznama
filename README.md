@@ -39,15 +39,11 @@ Every home here once had a paper calendar on the wall: one page a day, torn off 
 - **Tasks, projects and goals that know each other.** A goal can count a habit, so ticking the day moves the year.
 - **Works offline.** Everything is saved on the device first, then synced through your Google account.
 - **Reminders that ring with the app closed**, through a small Android app around the site.
-
-### In the code, not on the live site yet
-
-- A bin beside every task, with a few seconds to change your mind
-- Subtasks, ticked in place
-- Photos on tasks, events, projects and the day’s note
-- Several reminders for one item, any stretch before it
-- Countdown pads that get thinner as the day comes
-- Google Calendar, one way: the Android app reads the phone’s calendar, and the laptop shows it too
+- **Several reminders for one item**, any stretch before it.
+- **Google Calendar, one way:** the Android app reads the phone’s calendar, and the laptop shows it too.
+- **Countdown pads** that get thinner as the day comes.
+- **Photos** on tasks, events, projects and the day’s note.
+- **Subtasks**, ticked in place, and a bin beside every task with a few seconds to change your mind.
 
 <img src="docs/readme/laptop.webp" alt="The week on a laptop" width="100%" />
 
@@ -79,7 +75,7 @@ cd android
 ```
 
 - Google sign-in needs the signing key’s fingerprint registered in the Firebase project, so a build from another machine must register its own.
-- The debug build opens `http://localhost:5398` (`npx vite --mode emulator --port 5398 --host 127.0.0.1`, with `adb reverse` for ports 5398, 9199 and 8185). `RemindersTest` runs on it.
+- The debug build opens `http://localhost:5398` (`npx vite --mode emulator --port 5398 --host 127.0.0.1`, with `adb reverse` for ports 5398, 9199 and 8185). `RemindersTest` and `CalendarFeedTest` run on it.
 
 ## Where things are
 
