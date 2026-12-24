@@ -1,40 +1,97 @@
-# روزنامة
+<div align="center">
 
-مخطّط شخصي بالعربي: اليوم، الأسبوع، الشهر، السنة، المهام، المشاريع، الأهداف والعادات. بيشتغل بلا إنترنت، وبيتزامن بين الأجهزة بحساب Google.
+<img src="docs/readme/cover.webp" alt="Roznama: the week, today and habits screens" width="100%" />
 
-منشور على https://roznama-planner.web.app
+# روزنامة — Roznama
 
-## تشغيل
+### The tear-off wall calendar, grown into a planner.
 
-```
+[![Live](https://img.shields.io/badge/Open_the_app-roznama--planner.web.app-b3213f?style=for-the-badge)](https://roznama-planner.web.app)
+
+![React](https://img.shields.io/badge/React-149ECA?style=flat-square&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-sync-DD2C00?style=flat-square&logo=firebase&logoColor=white)
+![Capacitor](https://img.shields.io/badge/Capacitor-Android-119EFF?style=flat-square&logo=capacitor&logoColor=white)
+
+</div>
+
+---
+
+Every home here once had a paper calendar on the wall: one page a day, torn off each morning. Roznama keeps that page and puts the rest of your life behind it: today’s tasks and appointments, the week, the habits you are building, and the goals of the year. It is in Arabic, with the Hijri date under the Gregorian one.
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/readme/today.webp" alt="Today: the calendar page, appointments and the most important task" /><br /><b>Today</b><br />The page of the day, then what is on it</td>
+<td align="center" width="33%"><img src="docs/readme/week.webp" alt="The week, day by day" /><br /><b>The week</b><br />Its focus on top, and a review at the end</td>
+<td align="center" width="33%"><img src="docs/readme/tasks.webp" alt="Open tasks by day" /><br /><b>Tasks</b><br />Empty your head here, sort it later</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/readme/habits.webp" alt="Habits with a circle for each day" /><br /><b>Habits</b><br />Once a day, or eight glasses of water</td>
+<td align="center"><img src="docs/readme/goals.webp" alt="Goals of the year with progress and expected pace" /><br /><b>Goals</b><br />Progress, and whether you are on pace</td>
+<td align="center"><img src="docs/readme/today-dark.webp" alt="Today in dark mode" /><br /><b>Dark mode</b><br />The same page at night</td>
+</tr>
+</table>
+
+## What it does
+
+- **Day, week, month and year**, each with room to plan and to look back.
+- **Tasks, projects and goals that know each other.** A goal can count a habit, so ticking the day moves the year.
+- **Works offline.** Everything is saved on the device first, then synced through your Google account.
+- **Reminders that ring with the app closed**, through a small Android app around the site.
+
+### In the code, not on the live site yet
+
+- A bin beside every task, with a few seconds to change your mind
+- Subtasks, ticked in place
+- Photos on tasks, events, projects and the day’s note
+- Several reminders for one item, any stretch before it
+- Countdown pads that get thinner as the day comes
+- Google Calendar, one way: the Android app reads the phone’s calendar, and the laptop shows it too
+
+<img src="docs/readme/laptop.webp" alt="The week on a laptop" width="100%" />
+
+## Run it
+
+```bash
 npm install
-npm run dev          # على المشروع الحقيقي (الدخول بـ Google ما بيشتغل من localhost)
-npm run emulators    # Firebase محلي
-npm run dev:account  # التطبيق على Firebase المحلي
+npm run dev          # against the real project (Google sign-in does not work from localhost)
+npm run emulators    # Firebase on your machine
+npm run dev:account  # the app against that local Firebase
 npm test
 ```
 
-## نشر
+## Publish it
 
-```
+```bash
 npm run build
 npx firebase-tools@16 deploy --only hosting,firestore:rules --project roznama-planner
 ```
 
-## تطبيق أندرويد
+## The Android app
 
-غلاف صغير (Capacitor) بيفتح الموقع المنشور، وبيزيد عليه التذكيرات: بترنّ والتطبيق مسكّر، وبعد إعادة تشغيل الموبايل. يعني كل نشر للموقع بيوصل للموبايل لحاله، وما بينبنى الـ APK من جديد إلا إذا تغيّر شي بـ `android/` أو `capacitor.config.json`.
+A thin Capacitor shell opens the published site and adds the reminders, which survive a restart. Publishing the site therefore updates the phone too. The APK only needs rebuilding when `android/` or `capacitor.config.json` changes.
 
-```
+```bash
 npx cap sync android
 cd android
-./gradlew :app:assembleRelease   # بدو JDK 21، والناتج app/build/outputs/apk/release/app-release.apk
+./gradlew :app:assembleRelease   # needs JDK 21
 ```
 
-النسخة موقّعة بمفتاح التطوير تبع هالجهاز، وبصمته مسجّلة بمشروع Firebase (بلاها ما بيزبط الدخول بـ Google). بناء من جهاز تاني بدو تسجيل بصمته كمان.
+- Google sign-in needs the signing key’s fingerprint registered in the Firebase project, so a build from another machine must register its own.
+- The debug build opens `http://localhost:5398` (`npx vite --mode emulator --port 5398 --host 127.0.0.1`, with `adb reverse` for ports 5398, 9199 and 8185). `RemindersTest` runs on it.
 
-نسخة الـ debug بتفتح `http://localhost:5398` (`npx vite --mode emulator --port 5398 --host 127.0.0.1` مع `adb reverse` للبورتات 5398 و9199 و8185)، وعليها بيمشوا فحوص `RemindersTest`.
+## Where things are
 
-شو بيرنّ وإيمتا محسوب بـ `src/lib/remind.ts`. الموبايل بيحفظ القائمة وبيرنّ منها (`Reminders.java`)، وكل ربع ساعة بيقرا من الحساب يلي انكتب على جهاز تاني (`RefreshWorker.java`).
+| Path | What it holds |
+| --- | --- |
+| `src/lib/remind.ts` | What rings, and when |
+| `src/lib/sync.ts`, `src/cloud.ts` | Merging two devices, and talking to Firebase |
+| `src/styles/base.css` | The colours: Qishani tile, petrol, apricot and pomegranate |
+| `src/photos.ts` | Photos: shrunk on the device, then saved to the account |
+| `src/lib/google.ts` | Google’s events, shown beside your own |
+| `android/…/Reminders.java` | The phone’s saved list, and the ringing |
+| `android/…/RefreshWorker.java` | Every quarter of an hour, reads what another device wrote |
+| `firestore.rules` | Each account reads and writes its own data only |
 
-React، Vite، Zustand، Firebase. المزامنة بـ `src/lib/sync.ts` و`src/cloud.ts`، والألوان بأول `src/styles/base.css`.
+The screenshots use sample data.
