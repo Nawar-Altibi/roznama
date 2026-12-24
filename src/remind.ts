@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { alarms, type Alarm } from './lib/remind';
 import { eq, shared } from './lib/sync';
+import { complete, useFeed } from './google';
 import { onPhone } from './native';
 import { snapshot, useStore } from './store';
 
@@ -14,7 +15,7 @@ async function send(extra: Alarm[] = []) {
   const on = settings.remind && started;
   const data = snapshot();
   await (await phone()).Phone.setAlarms({
-    alarms: on ? [...extra, ...alarms(data, new Date())] : extra,
+    alarms: on ? [...extra, ...alarms(complete(data), new Date())] : extra,
     follow: on && !!owner && !!base && eq(shared(data), JSON.parse(base)),
   });
 }
@@ -29,8 +30,9 @@ function keepPhone() {
   const seen = () => { if (!document.hidden || timer) now(); }; // back again, or leaving with a change still waiting
   now();
   const stop = useStore.subscribe(soon);
+  const stopFeed = useFeed.subscribe((s, was) => { if (s.feed !== was.feed) soon(); });
   document.addEventListener('visibilitychange', seen);
-  return () => { stop(); clearTimeout(timer); document.removeEventListener('visibilitychange', seen); };
+  return () => { stop(); stopFeed(); clearTimeout(timer); document.removeEventListener('visibilitychange', seen); };
 }
 
 /** Once, when there is something to be reminded of: Android asks, and a yes turns them on. */
@@ -50,7 +52,7 @@ function keepTab() {
     const now = Date.now();
     const told = Math.min(Math.max(Number(localStorage.getItem(KEY)) || 0, now - 10 * 60_000), now);
     localStorage.setItem(KEY, String(now));
-    for (const a of alarms(snapshot(), new Date(told), 1)) {
+    for (const a of alarms(complete(snapshot()), new Date(told), 1)) {
       if (a.at > now) break;
       const reg = await navigator.serviceWorker?.getRegistration();
       const about = { body: a.body, tag: a.id, icon: 'icon-192.png' };

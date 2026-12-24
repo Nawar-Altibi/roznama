@@ -171,6 +171,14 @@ kbd { font: 450 0.72rem / 1 var(--f-ui); direction: ltr; }
 .chip.told button::before { content: ''; position: absolute; inset: -6px -4px; }
 .chip.pick { appearance: none; font-size: var(--t-sm); cursor: pointer; }
 .input.few { width: 96px; height: 40px; }
+.from-google { display: grid; gap: 8px; }
+.from-google .title { font-size: var(--t-xl); font-weight: 520; line-height: 1.4; }
+.from-google a { color: inherit; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.from-google .where { display: flex; gap: 8px; }
+.from-google .where svg { flex: none; width: 18px; height: 18px; margin-top: 4px; color: var(--soft); }
+.from-google .details { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 15em; overflow-y: auto; }
+.from-google .muted i, .chip > i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 6px; }
+.chip > i { margin: 0; }
 .link.small { font-size: var(--t-sm); min-height: 36px; }
 
 .choice { justify-self: start; display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; border-radius: 12px; background: var(--hover); max-width: 100%; }

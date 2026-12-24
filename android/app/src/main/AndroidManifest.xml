@@ -25,6 +25,8 @@
         </activity>
 
         <!-- the next reminder is due, the phone restarted, or its clock changed -->
+        <service android:name=".CalendarWatch" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver android:name=".Reminders" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -48,6 +50,7 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />

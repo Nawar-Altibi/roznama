@@ -1,12 +1,13 @@
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut as authSignOut } from 'firebase/auth';
-import { Bytes, connectFirestoreEmulator, deleteDoc, doc, getFirestore, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { Bytes, connectFirestoreEmulator, deleteDoc, doc, getFirestore, onSnapshot, runTransaction, serverTimestamp, type Timestamp } from 'firebase/firestore';
 import { accountError, useAccount } from './account';
 import { EMULATOR, firebaseConfig } from './firebase-config';
 import { alarms } from './lib/remind';
 import { adopt, eq, merge, pack, shared, unpack, type Shared } from './lib/sync';
 import { box } from './lib/box';
 import { photoIds } from './lib/plan';
+import { askPhone, complete, forgetFeed, takeFromAccount } from './google';
 import { onPhone } from './native';
 import { forgetPhotos, sweep, type Kept } from './photos';
 import { emptyData, parseData, snapshot, useStore } from './store';
@@ -129,7 +130,7 @@ async function run(): Promise<boolean> {
         if (bytes.length > LIMIT) throw fail('full');
         rev = crypto.randomUUID();
         // The reminders go along, worked out: a phone reads them with the app closed.
-        const ring = await pack(alarms(next, new Date()));
+        const ring = await pack(alarms(complete(next), new Date()));
         tx.set(saveRef(user.uid), { v: 1, rev, data: Bytes.fromUint8Array(bytes), alarms: Bytes.fromUint8Array(ring), updatedAt: serverTimestamp() });
       }
       return { mine, next, rev, found: !!theirs };
@@ -173,14 +174,21 @@ document.addEventListener('visibilitychange', () => {
 
 /** Hears about changes from the other devices as they happen. */
 let stop = () => {};
+let stopFeed = () => {};
 function listen() {
   stop();
+  stopFeed();
   const uid = auth.currentUser?.uid;
   if (!uid || !useStore.getState().owner) return;
   stop = onSnapshot(saveRef(uid), (d) => {
     if (d.metadata.fromCache || d.metadata.hasPendingWrites || running) return;
     if (d.exists() && d.data().rev !== seen) quietly();
   }, () => {}); // a lost listener only means changes arrive when the app is opened again
+  stopFeed = onSnapshot(doc(db, 'users', uid, 'feeds', 'google'), (d) => {
+    if (!d.exists() || d.data().v !== 1) return;
+    const { data, updatedAt } = d.data() as { data: Bytes; updatedAt: Timestamp | null };
+    void unpack(data.toUint8Array()).then((raw) => { if (auth.currentUser?.uid === uid && !closing) takeFromAccount(raw, updatedAt?.toMillis() ?? Date.now()); }, () => {});
+  }, () => {});
 }
 
 function showUser() {
@@ -228,6 +236,7 @@ export async function signIn(): Promise<{ found: boolean }> {
     entering = false;
     showUser();
     listen();
+    if (onPhone) void askPhone(); // the calendar goes up to the account that has just come in
   }
 }
 
@@ -240,10 +249,12 @@ export async function signOut(): Promise<void> {
   try {
     clearTimeout(timer);
     stop();
+    stopFeed();
     await leave();
     useStore.getState().unlink();
     sent.clear();
     await forgetPhotos();
+    await forgetFeed();
   } finally {
     closing = false;
   }

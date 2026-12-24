@@ -3,6 +3,7 @@ package com.nawaraltibi.roznama;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -22,7 +23,10 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 /** What the page needs from the phone (src/phone.ts). */
-@CapacitorPlugin(name = "Phone", permissions = @Permission(alias = "notify", strings = { Manifest.permission.POST_NOTIFICATIONS }))
+@CapacitorPlugin(name = "Phone", permissions = {
+    @Permission(alias = "notify", strings = { Manifest.permission.POST_NOTIFICATIONS }),
+    @Permission(alias = "calendar", strings = { Manifest.permission.READ_CALENDAR })
+})
 public class PhonePlugin extends Plugin {
 
     /** alarms: the whole list, replacing the last one. follow: whether the account may update it while the app is closed. */
@@ -73,6 +77,65 @@ public class PhonePlugin extends Plugin {
     @ActivityCallback
     private void back(PluginCall call, ActivityResult result) {
         if (call != null) status(call);
+    }
+
+    /* ---------- Google's calendar: every answer is the whole state (PhoneCalendar in src/phone.ts) ---------- */
+
+    @PluginMethod
+    public void calendar(PluginCall call) {
+        Context c = getContext();
+        boolean on = CalendarFeed.on(c);
+        JSObject answer = new JSObject().put("allowed", CalendarFeed.allowed(c)).put("on", on);
+        try {
+            answer.put("calendars", CalendarFeed.calendars(c));
+            if (on) answer.put("feed", CalendarFeed.read(c).toString());
+        } catch (Exception e) {
+            call.reject("could not read the calendar", e);
+            return;
+        }
+        CalendarWatch.start(c);
+        CalendarWorker.send(c);
+        call.resolve(answer);
+    }
+
+    @PluginMethod
+    public void calendarOn(PluginCall call) {
+        if (CalendarFeed.allowed(getContext())) startCalendar(call);
+        else requestPermissionForAlias("calendar", call, "askedCalendar");
+    }
+
+    @PermissionCallback
+    private void askedCalendar(PluginCall call) {
+        if (CalendarFeed.allowed(getContext())) startCalendar(call);
+        else calendar(call);
+    }
+
+    private void startCalendar(PluginCall call) {
+        CalendarFeed.prefs(getContext()).edit().putBoolean("on", true).commit();
+        calendar(call);
+    }
+
+    @PluginMethod
+    public void calendarOff(PluginCall call) {
+        CalendarFeed.prefs(getContext()).edit().putBoolean("on", false).commit();
+        calendar(call);
+    }
+
+    @PluginMethod
+    public void calendarPick(PluginCall call) {
+        CalendarFeed.prefs(getContext()).edit().putBoolean("show:" + call.getString("id"), call.getBoolean("on", true)).commit();
+        calendar(call);
+    }
+
+    /** Refused before: Android will not ask again, so this opens the app's own page in the settings. */
+    @PluginMethod
+    public void appSettings(PluginCall call) {
+        startActivityForResult(call, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName())), "backToCalendar");
+    }
+
+    @ActivityCallback
+    private void backToCalendar(PluginCall call, ActivityResult result) {
+        if (call != null) calendar(call);
     }
 
     /** Downloads do nothing inside an app, so a backup goes through Android's own «save as». */

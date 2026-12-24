@@ -3,7 +3,12 @@ import { addDays, count, fmtLength, fmtTime, fromMinutes, num, toISO, toMinutes 
 import { habitDue, habitMet, isDone, itemsOn, streak } from './plan';
 
 /** One notification, and the moment it is due (epoch milliseconds). */
-export interface Alarm { id: string; at: number; title: string; body: string }
+export interface Alarm {
+  id: string; at: number; title: string; body: string;
+  /** For an event of Google's: its key and the minutes before. The phone moves this with the event, app closed (CalendarFeed.java),
+      so its words must not name an hour. */
+  google?: string; lead?: number;
+}
 
 /* The phone rings from this list with the app closed, so it has to reach far enough ahead
    to survive a month of not opening it. The cap keeps the saved list small. */
@@ -35,10 +40,10 @@ export function alertLabel(min: number, timed: boolean): string {
 }
 
 /** What the notification says about how far it is. */
-function away(min: number, time?: string): string {
+function away(min: number, time?: string, noHour?: boolean): string {
   const days = time ? (min % DAY ? 0 : min / DAY) : back(min).days;
   const when = days === 1 ? 'بكرا' : days ? `بعد ${length(days * DAY)}` : !time ? 'اليوم' : min ? `بعد ${length(min)}` : '';
-  return !when ? 'هلق وقته' : time ? `${when}، الساعة ${fmtTime(time)}` : when;
+  return !when ? 'هلق وقته' : time && !noHour ? `${when}، الساعة ${fmtTime(time)}` : when;
 }
 
 /** Everything still to ring after `now`, soonest first. */
@@ -54,13 +59,16 @@ export function alarms(d: Plan, now: Date, ahead = AHEAD): Alarm[] {
     const day = addDays(today, n);
     const [y, m, dd] = day.split('-').map(Number);
     // Built from the clock time, so it stays right across a daylight-saving change.
-    const push = (id: string, minutes: number, title: string, body: string) => {
+    const push = (id: string, minutes: number, title: string, body: string, more?: Partial<Alarm>) => {
       const at = new Date(y, m - 1, dd, 0, minutes).getTime();
-      if (at > now.getTime() && at < end) out.push({ id: `${id}:${day}`, at, title, body });
+      if (at > now.getTime() && at < end) out.push({ id: `${id}:${day}`, at, title, body, ...more });
     };
     const open = itemsOn(d.items, day).filter((i) => !isDone(i, day));
     for (const i of open) {
-      for (const min of alertsOf(i, lead)) push(i.alerts ? `${i.id}/${min}` : i.id, (i.time ? toMinutes(i.time) : NINE) - min, i.title, away(min, i.time));
+      if (i.until && i.date !== day) continue; // once, before the first of its days
+      for (const min of alertsOf(i, lead)) {
+        push(i.alerts ? `${i.id}/${min}` : i.id, (i.time ? toMinutes(i.time) : NINE) - min, i.title, away(min, i.time, !!i.google), i.google ? { google: i.google, lead: min } : undefined);
+      }
     }
     for (const h of d.habits) {
       if (!h.at || !habitDue(h, day) || habitMet(h, d.logs, day)) continue;

@@ -29,7 +29,7 @@ export function SignIn({ label, quiet, onDone }: { label: string; quiet?: boolea
 }
 
 /** «هلق», «قبل ٣ دقايق», or the hour it happened. */
-function ago(at: number, now: number) {
+export function ago(at: number, now: number) {
   const m = Math.floor((now - at) / 60_000);
   if (m < 1) return 'هلق';
   if (m === 1) return 'قبل دقيقة';

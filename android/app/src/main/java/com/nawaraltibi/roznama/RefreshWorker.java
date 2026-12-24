@@ -45,10 +45,29 @@ public class RefreshWorker extends Worker {
         Reminders.ring(getApplicationContext()); // sets the alarm again, should the phone have dropped it
         try {
             refresh(getApplicationContext());
-            return Result.success();
         } catch (Exception e) {
-            return Result.success(); // offline or refused: the list on the phone stands, and the next round tries again
+            // offline or refused: the list on the phone stands, and the next round tries again
         }
+        // The calendar tells of its own changes; this catches what it did not.
+        if (CalendarFeed.on(getApplicationContext())) {
+            CalendarWatch.start(getApplicationContext());
+            CalendarWatch.changed(getApplicationContext());
+        }
+        return Result.success();
+    }
+
+    /** Where this person's things are kept, and how to ask for them. */
+    static String documents() {
+        return "projects/" + FirebaseApp.getInstance().getOptions().getProjectId() + "/databases/(default)/documents";
+    }
+
+    static HttpURLConnection open(FirebaseUser user, String path) throws Exception {
+        String token = Tasks.await(user.getIdToken(false), 30, TimeUnit.SECONDS).getToken();
+        HttpURLConnection http = (HttpURLConnection) new URL(host + "/v1/" + documents() + path).openConnection();
+        http.setConnectTimeout(20_000);
+        http.setReadTimeout(20_000);
+        http.setRequestProperty("Authorization", "Bearer " + token);
+        return http;
     }
 
     static void refresh(Context c) throws Exception {
@@ -56,13 +75,7 @@ public class RefreshWorker extends Worker {
         if (!Reminders.prefs(c).getBoolean("follow", false)) return;
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         if (user == null) return;
-        String token = Tasks.await(user.getIdToken(false), 30, TimeUnit.SECONDS).getToken();
-        String project = FirebaseApp.getInstance().getOptions().getProjectId();
-        HttpURLConnection http = (HttpURLConnection) new URL(host + "/v1/projects/" + project + "/databases/(default)/documents/users/" + user.getUid()
-            + "?mask.fieldPaths=rev&mask.fieldPaths=alarms").openConnection();
-        http.setConnectTimeout(20_000);
-        http.setReadTimeout(20_000);
-        http.setRequestProperty("Authorization", "Bearer " + token);
+        HttpURLConnection http = open(user, "/users/" + user.getUid() + "?mask.fieldPaths=rev&mask.fieldPaths=alarms");
         try (InputStream in = http.getInputStream()) {
             JSONObject fields = new JSONObject(text(in)).getJSONObject("fields");
             String rev = fields.getJSONObject("rev").getString("stringValue");

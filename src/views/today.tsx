@@ -5,7 +5,8 @@ import type { ISO, Item } from '../types';
 import { addDays, count, fmtFull, fmtTime, fromMinutes, num, startOfWeek } from '../lib/dates';
 import { dayScore, habitDue, habitMet, inbox, isDone, itemsOn, layoutDay, overdue, weekPool } from '../lib/plan';
 import { openSheet, undoable, useStore, useUi } from '../store';
-import { areaColor, Empty, Head, Pager, Row, useArea, useMedia, useToday, WIDE } from '../ui';
+import { useItems } from '../google';
+import { Empty, Head, Pager, Row, useColor, useMedia, useToday, WIDE } from '../ui';
 import { Pad } from '../leaf';
 import { QuickAdd } from '../quick-add';
 import { CountStrip } from './countdowns';
@@ -21,6 +22,7 @@ export function Today() {
   const wide = useMedia(WIDE);
   const iso = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : today;
   const s = useStore();
+  const items = useItems();
   const { weekStart } = s.settings;
   const entry = s.days[iso];
   const isToday = iso === today;
@@ -33,7 +35,7 @@ export function Today() {
   const ripNow = closed && !wasClosed.current;
   useEffect(() => { if (ripNow) setTearing(true); }, [ripNow]);
 
-  const all = itemsOn(s.items, iso);
+  const all = itemsOn(items, iso);
   const tasks = all.filter((i) => i.kind === 'task');
   const open = tasks.filter((i) => !isDone(i, iso));
   const done = tasks.filter((i) => isDone(i, iso));
@@ -146,7 +148,7 @@ function Closed({ iso }: { iso: ISO }) {
   const s = useStore();
   const { done, total } = dayScore(s, iso);
   const next = addDays(iso, 1);
-  const list = itemsOn(s.items, next);
+  const list = itemsOn(useItems(), next);
   return (
     <>
       <p className="lead">{total ? <>خلّصت {num(done)} من {num(total)}. </> : null}الورقة انقطعت، ارتاح.</p>
@@ -165,13 +167,16 @@ const HOUR = 52;
 
 /** The day's hours, with a line for now. Tap an empty hour to put something in it. */
 function Timeline({ iso, isToday }: { iso: ISO; isToday: boolean }) {
-  const items = useStore((s) => s.items);
-  const blocks = layoutDay(itemsOn(items, iso));
+  const list = itemsOn(useItems(), iso);
+  const blocks = layoutDay(list);
+  const whole = list.filter((i) => i.kind === 'event' && !i.time);
   const now = useMinutes();
   const from = Math.min(8, ...blocks.map((b) => Math.floor(b.start / 60)), isToday ? Math.floor(now / 60) : 8);
   const to = Math.max(20, ...blocks.map((b) => Math.ceil(b.end / 60)), isToday ? Math.ceil(now / 60) : 20);
   const y = (m: number) => ((m - from * 60) / 60) * HOUR;
   return (
+    <>
+    {whole.length > 0 && <ul className="whole-day" aria-label="كل اليوم">{whole.map((i) => <Slot key={i.id} item={i} iso={iso} />)}</ul>}
     <div className="timeline" style={{ height: (to - from) * HOUR + 12 }}>
       {Array.from({ length: to - from + 1 }, (_, i) => from + i).map((h) => (
         <div key={h} className="hour" style={{ top: (h - from) * HOUR }}>
@@ -184,24 +189,26 @@ function Timeline({ iso, isToday }: { iso: ISO; isToday: boolean }) {
       {isToday && <div className="now-line" style={{ top: y(now) }} aria-label={`هلأ ${fmtTime(fromMinutes(now))}`} role="img" />}
       <ul>
         {blocks.map((b) => (
-          <Slot key={b.item.id} b={b} iso={iso} style={{
+          <Slot key={b.item.id} item={b.item} iso={iso} from={b.start} to={b.end} style={{
             top: y(b.start) + 1, height: ((b.end - b.start) / 60) * HOUR - 2,
             insetInlineStart: `${(b.lane / b.lanes) * 100}%`, width: `calc(${100 / b.lanes}% - 3px)`,
           }} />
         ))}
       </ul>
     </div>
+    </>
   );
 }
 
-function Slot({ b, iso, style }: { b: ReturnType<typeof layoutDay>[number]; iso: ISO; style: CSSProperties }) {
-  const area = useArea(b.item);
-  const done = isDone(b.item, iso);
+/** A block on the timeline, or above it when it has no hour. */
+function Slot({ item, iso, from, to = 0, style }: { item: Item; iso: ISO; from?: number; to?: number; style?: CSSProperties }) {
+  const color = useColor(item);
+  const done = isDone(item, iso);
   return (
-    <li style={{ ...style, '--c': areaColor(area) } as CSSProperties} className={`slot ${done ? 'is-done' : ''} ${b.end - b.start < 45 ? 'short' : ''}`}>
-      <button onClick={() => openSheet({ type: 'item', id: b.item.id, on: iso })}>
-        <strong>{b.item.title}</strong>
-        <span>{fmtTime(fromMinutes(b.start))}{b.item.minutes ? ` – ${fmtTime(fromMinutes(b.end))}` : ''}</span>
+    <li style={{ ...style, '--c': color } as CSSProperties} className={`slot ${done ? 'is-done' : ''} ${from !== undefined && to - from < 45 ? 'short' : ''}`}>
+      <button onClick={() => openSheet({ type: 'item', id: item.id, on: iso })}>
+        <strong>{item.title}</strong>
+        {from !== undefined && <span>{fmtTime(fromMinutes(from))}{item.minutes ? ` – ${fmtTime(fromMinutes(to))}` : ''}</span>}
       </button>
     </li>
   );

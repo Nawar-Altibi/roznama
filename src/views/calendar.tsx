@@ -8,8 +8,9 @@ import {
   weekDays, weekday, yearElapsed, yearOf,
 } from '../lib/dates';
 import { dayScore, goalPace, goalProgress, habitDue, habitMet, isDone, itemsOn, weekPool } from '../lib/plan';
+import { useItems } from '../google';
 import { openSheet, toast, useStore, useUi } from '../store';
-import { areaColor, Focus, Head, Pager, Progress, Row, useArea, useMedia, useToday, WIDE } from '../ui';
+import { areaColor, Focus, Head, Pager, Progress, Row, useArea, useColor, useMedia, useToday, WIDE } from '../ui';
 import { QuickAdd } from '../quick-add';
 
 export const TimeTabs = () => (
@@ -49,9 +50,9 @@ function Board({ children, week }: { children: ReactNode; week?: ISO }) {
   );
 }
 
-/** Repeating items stay put: their days come from the repeat, not from where they are dropped. */
+/** Repeating items stay put: their days come from the repeat, not from where they are dropped. Google's are moved there. */
 function Movable({ item, as: Tag = 'li', children }: { item: Item; as?: 'li' | 'div'; children: ReactNode }) {
-  const { setNodeRef, listeners, isDragging } = useDraggable({ id: item.id, data: item, disabled: !!item.repeat });
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: item.id, data: item, disabled: !!item.repeat || !!item.google });
   return <Tag ref={setNodeRef as (el: HTMLElement | null) => void} {...listeners} className={`movable ${isDragging ? 'dragging' : ''}`}>{children}</Tag>;
 }
 
@@ -102,7 +103,7 @@ export function Week() {
 function WeekDay({ iso }: { iso: ISO }) {
   const today = useToday();
   const s = useStore();
-  const list = itemsOn(s.items, iso);
+  const list = itemsOn(useItems(), iso);
   const habits = s.habits.filter((h) => habitDue(h, iso));
   const met = habits.filter((h) => habitMet(h, s.logs, iso)).length;
   const to = iso === today ? '/' : `/day/${iso}`;
@@ -125,7 +126,8 @@ export function Month() {
   const { month: param } = useParams();
   const go = useNavigate();
   const wide = useMedia(WIDE);
-  const { settings, items } = useStore();
+  const { settings } = useStore();
+  const items = useItems();
   const first = param && /^\d{4}-(0[1-9]|1[0-2])$/.test(param) ? `${param}-01` : `${today.slice(0, 7)}-01`;
   const [y, m] = [yearOf(first), monthOf(first)];
   const isNow = first.slice(0, 7) === today.slice(0, 7);
@@ -173,15 +175,15 @@ export function Month() {
 }
 
 function Chip({ item, on }: { item: Item; on: ISO }) {
-  const area = useArea(item);
+  const color = useColor(item);
   return (
-    <button className={`cal-chip ${item.kind} ${isDone(item, on) ? 'is-done' : ''}`} style={{ '--c': areaColor(area) } as CSSProperties} onClick={() => openSheet({ type: 'item', id: item.id, on })}>
+    <button className={`cal-chip ${item.kind} ${isDone(item, on) ? 'is-done' : ''}`} style={{ '--c': color } as CSSProperties} onClick={() => openSheet({ type: 'item', id: item.id, on })}>
       {item.time && <span>{fmtTime(item.time)}</span>}{item.title}
     </button>
   );
 }
 function Pip({ item }: { item: Item }) {
-  return <i style={{ background: areaColor(useArea(item)) }} />;
+  return <i style={{ background: useColor(item) }} />;
 }
 
 /* ---------- year ---------- */

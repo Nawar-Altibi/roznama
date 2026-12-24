@@ -3,10 +3,12 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import type { Item } from '../types';
-import { fmtFull, fmtNear, fmtTime, toISO } from '../lib/dates';
+import { addDays, fmtFull, fmtNear, fmtTime, toISO } from '../lib/dates';
 import { countdowns, face, layersLeft, nextOn, type Count } from '../lib/count';
-import { openSheet, undoable, useStore } from '../store';
-import { areaColor, Empty, Head, useArea, useNow } from '../ui';
+import { onceEach } from '../lib/google';
+import { saveItem, useItems } from '../google';
+import { openSheet, undoable } from '../store';
+import { Empty, Head, useArea, useColor, useNow } from '../ui';
 import { QuickAdd } from '../quick-add';
 import { tear } from '../leaf';
 import { TimeTabs } from './calendar';
@@ -51,11 +53,12 @@ function MiniPad({ c }: { c: Count }) {
 function CountCard({ c }: { c: Count }) {
   const { item, on } = c;
   const area = useArea(item);
+  const color = useColor(item);
   const today = toISO(new Date());
   const { big, unit } = face(c);
   const when = `${fmtNear(on, today)}${item.time ? `، ${fmtTime(item.time)}` : ''}`;
   return (
-    <button className="count" style={{ '--c': area ? areaColor(area) : 'var(--rose)' } as CSSProperties} aria-label={`${item.title}: ${big} ${unit}، ${when}`} onClick={() => openSheet({ type: 'item', id: item.id, on })}>
+    <button className="count" style={{ '--c': area || item.source ? color : 'var(--rose)' } as CSSProperties} aria-label={`${item.title}: ${big} ${unit}، ${when}`} onClick={() => openSheet({ type: 'item', id: item.id, on })}>
       {item.photos?.[0] && <Picture photo={item.photos[0]} className="count-photo" />}
       <MiniPad c={c} />
       <strong>{item.title}</strong>
@@ -67,7 +70,7 @@ function CountCard({ c }: { c: Count }) {
 /** The nearest ones, on today's page. */
 export function CountStrip() {
   const now = useNow();
-  const list = countdowns(useStore((s) => s.items), now);
+  const list = countdowns(useItems(), now);
   if (!list.length) return null;
   return (
     <section className="counts-strip" aria-label="العدّ التنازلي">
@@ -79,11 +82,11 @@ export function CountStrip() {
 
 export function Countdowns() {
   const now = useNow();
-  const { items, patch } = useStore();
+  const items = useItems();
   const today = toISO(now);
   const list = countdowns(items, now);
-  const set = (i: Item, countdown?: true) => patch('items', i.id, { countdown });
-  const coming = items
+  const set = (i: Item, countdown?: true) => saveItem(i, { countdown });
+  const coming = onceEach(items, addDays(today, 1))
     .filter((i) => !i.countdown && i.kind === 'event' && (!i.repeat || i.repeat.every === 'year'))
     .flatMap((i) => { const on = nextOn(i, today); return on && on > today ? [{ i, on }] : []; })
     .sort((a, b) => a.on.localeCompare(b.on) || (a.i.time ?? '').localeCompare(b.i.time ?? ''))

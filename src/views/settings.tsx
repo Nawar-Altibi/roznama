@@ -4,6 +4,7 @@ import { DAYS, num } from '../lib/dates';
 import { downloadBackup, emptyData, readBackup, snapshot, undoable, useStore } from '../store';
 import { Choice, Field, Head } from '../ui';
 import { AccountSection } from './account';
+import { GoogleSettings } from './google';
 import { ReminderSettings } from './reminders';
 import { AreaList } from './setup';
 
@@ -29,6 +30,7 @@ export function Settings() {
         <Field label="أول يوم بالأسبوع" group><Choice label="أول يوم بالأسبوع" value={s.settings.weekStart} onChange={(weekStart) => s.setSettings({ weekStart })} options={[[6, DAYS[6]], [0, DAYS[0]], [1, DAYS[1]]]} /></Field>
       </section>
       <ReminderSettings />
+      <GoogleSettings />
       <section><h2>المجالات</h2><AreaList /></section>
       <section>
         <h2>بياناتك</h2>

@@ -34,6 +34,10 @@ export interface Item {
   countdown?: boolean;
   /** Comes from Google's calendar: the key of the event there. The rest of the row is what was added to it here. */
   google?: string;
+  /** Its last day, when it is longer than one (only Google's events). */
+  until?: ISO;
+  /** What Google says about it. Put in by lib/google.ts for the screen, never kept. */
+  source?: { calendar: string; color?: string; where?: string; details?: string };
   order: number;
 }
 

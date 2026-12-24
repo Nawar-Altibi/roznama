@@ -34,6 +34,7 @@ public class Reminders extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
         ring(c);
+        CalendarWatch.start(c);
     }
 
     /** Takes a new list. Whatever the old one still owed is told first. */
@@ -41,6 +42,17 @@ public class Reminders extends BroadcastReceiver {
         ring(c);
         prefs(c).edit().putString("alarms", alarms).commit();
         ring(c);
+    }
+
+    /** Google's calendar changed with the app closed: what rings for its events moves with them, or goes when they do. */
+    static synchronized void follow(Context c, JSONObject feed) {
+        String was = prefs(c).getString("alarms", "[]");
+        try {
+            String now = CalendarFeed.move(new JSONArray(was), feed).toString();
+            if (!now.equals(new JSONArray(was).toString())) replace(c, now);
+        } catch (JSONException e) {
+            // unreadable; the app sends it again when it opens
+        }
     }
 
     static synchronized void ring(Context c) {

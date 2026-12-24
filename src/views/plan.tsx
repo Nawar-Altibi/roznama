@@ -4,6 +4,7 @@ import { Link, NavLink, useNavigate, useParams } from 'react-router-dom';
 import type { Goal, Item, Project, ProjectStatus } from '../types';
 import { addDays, count, DAYS, diffDays, fmtDay, fmtNear, num, startOfWeek, weekday, yearOf } from '../lib/dates';
 import { goalPace, goalProgress, inbox, overdue, projectProgress } from '../lib/plan';
+import { useItems } from '../google';
 import { openSheet, undoable, useStore } from '../store';
 import { AreaPick, areaColor, AutoText, Choice, Empty, Field, Head, MiniMonth, Pager, Progress, Row, Sheet, StepList, useArea, useToday } from '../ui';
 import { QuickAdd } from '../quick-add';
@@ -149,11 +150,12 @@ export function ProjectPage() {
   const go = useNavigate();
   const today = useToday();
   const [pickDue, setPickDue] = useState(false);
+  const items = useItems();
   const p = s.projects.find((x) => x.id === id);
   const area = useArea(p ?? {});
   if (!p) return <Empty title="هالمشروع مو موجود."><Link to="/projects">رجاع للمشاريع</Link></Empty>;
   const set = (c: Partial<Project>) => s.patch('projects', p.id, c);
-  const mine = s.items.filter((i) => i.projectId === p.id).sort((a, b) => a.order - b.order);
+  const mine = items.filter((i) => i.projectId === p.id).sort((a, b) => a.order - b.order);
   const open = mine.filter((i) => !i.doneOn);
   const done = mine.filter((i) => i.doneOn);
   const { total } = projectProgress(p, s.items);
@@ -268,13 +270,14 @@ export function GoalSheet({ id, onClose }: { id: string; onClose: () => void }) 
   const s = useStore();
   const today = useToday();
   const go = useNavigate();
+  const items = useItems();
   const g = s.goals.find((x) => x.id === id);
   const area = useArea(g ?? {});
   if (!g) return null;
   const set = (c: Partial<Goal>) => s.patch('goals', id, c);
   const { value, target, ratio } = goalProgress(g, s);
   const projects = s.projects.filter((p) => p.goalId === id);
-  const tasks = s.items.filter((i) => i.goalId === id);
+  const tasks = items.filter((i) => i.goalId === id);
   const steps = g.steps ?? [];
   const number = (v: string) => Math.max(0, Math.min(1e9, Number(v.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\D/g, '')) || 0));
   return (

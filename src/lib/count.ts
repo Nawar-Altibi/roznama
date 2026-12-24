@@ -30,7 +30,7 @@ export function countdowns(items: Item[], now: Date): Count[] {
       const on = nextOn(item, today);
       if (!on) return [];
       const days = diffDays(today, on);
-      if (!item.time) return [{ item, on, days, minutes: null }];
+      if (!item.time || (item.until && on !== item.date)) return [{ item, on, days, minutes: null }];
       const [y, m, d] = on.split('-').map(Number);
       return [{ item, on, days, minutes: Math.ceil((new Date(y, m - 1, d, 0, toMinutes(item.time)).getTime() - now.getTime()) / 60_000) }];
     })

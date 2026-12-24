@@ -6,6 +6,8 @@ import { dayScore, habitDue, habitMet, isDone, itemsOn, occursOn, stepDone, togg
 import { openSheet, undoable, useStore, useUi } from '../store';
 import { AreaPick, areaColor, AutoText, Choice, DayToggles, Field, Sheet, StepList, useArea, useToday, WhenPick } from '../ui';
 import { repeatText } from '../quick-add';
+import { useItems } from '../google';
+import { EventSheet } from './google';
 import { GoalSheet } from './plan';
 import { HabitSheet } from './habits';
 import { Photos } from './photos';
@@ -17,13 +19,18 @@ export function Sheets() {
   const close = () => openSheet(null);
   if (!s) return null;
   switch (s.type) {
-    case 'item': return <ItemSheet key={s.id} id={s.id} on={s.on} onClose={close} />;
+    case 'item': return <AnySheet key={s.id} id={s.id} on={s.on} onClose={close} />;
     case 'goal': return <GoalSheet key={s.id} id={s.id} onClose={close} />;
     case 'habit': return <HabitSheet key={s.id} id={s.id} onClose={close} />;
     case 'close-day': return <CloseDay on={s.on} onClose={close} />;
     case 'review': return <Review key={s.week} week={s.week} onClose={close} />;
     default: return null;
   }
+}
+
+function AnySheet({ id, on, onClose }: { id: string; on?: ISO; onClose: () => void }) {
+  const item = useItems().find((i) => i.id === id);
+  return item?.google ? <EventSheet item={item} onClose={onClose} /> : <ItemSheet id={id} on={on} onClose={onClose} />;
 }
 
 const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480];

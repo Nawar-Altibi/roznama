@@ -2,6 +2,8 @@ import { CalendarDays, CheckCircle2, CornerDownLeft, Flame, Folder, Search as Se
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fmtNear } from './lib/dates';
+import { useItems } from './google';
+import { onceEach } from './lib/google';
 import { openSheet, useStore, useUi } from './store';
 import { useToday } from './ui';
 
@@ -16,7 +18,8 @@ export function Search() {
   const [at, setAt] = useState(0);
   const go = useNavigate();
   const today = useToday();
-  const { items, projects, goals, habits } = useStore();
+  const { projects, goals, habits } = useStore();
+  const items = useItems();
   const close = () => { useUi.setState({ search: false }); setQ(''); setAt(0); };
   useEffect(() => { if (on && !ref.current?.open) ref.current?.showModal(); }, [on]);
 
@@ -28,7 +31,7 @@ export function Search() {
       ...projects.filter((p) => match(p.title, p.notes)).map((p) => ({ id: p.id, icon: <Folder />, title: p.title, note: 'مشروع', open: () => go(`/projects/${p.id}`) })),
       ...goals.filter((g) => match(g.title, g.why)).map((g) => ({ id: g.id, icon: <Target />, title: g.title, note: 'هدف', open: () => openSheet({ type: 'goal', id: g.id }) })),
       ...habits.filter((h) => match(h.title)).map((h) => ({ id: h.id, icon: <Flame />, title: h.title, note: 'عادة', open: () => openSheet({ type: 'habit', id: h.id }) })),
-      ...items.filter((i) => match(i.title, i.notes)).sort((a, b) => Number(!!a.doneOn) - Number(!!b.doneOn) || (b.date ?? '').localeCompare(a.date ?? '')).map((i) => ({
+      ...onceEach(items.filter((i) => match(i.title, i.notes, i.source?.where)), today).sort((a, b) => Number(!!a.doneOn) - Number(!!b.doneOn) || (b.date ?? '').localeCompare(a.date ?? '')).map((i) => ({
         id: i.id, icon: i.kind === 'event' ? <CalendarDays /> : <CheckCircle2 />, title: i.title, note: i.doneOn ? 'خلصت' : i.date ? fmtNear(i.date, today) : 'بلا موعد',
         open: () => openSheet({ type: 'item', id: i.id }),
       })),

@@ -6,6 +6,7 @@ import { alarms, alertLabel, alertsOf, nextUp } from '../lib/remind';
 import { onPhone } from '../native';
 import type { PhoneStatus } from '../phone';
 import { tryOne } from '../remind';
+import { complete, useFeed } from '../google';
 import { openSheet, toast, useStore } from '../store';
 import type { Item } from '../types';
 import { Choice, Field } from '../ui';
@@ -27,7 +28,8 @@ async function allow(): Promise<boolean> {
 export function ReminderSettings() {
   const { remind, lead, morning } = useStore((s) => s.settings);
   const set = useStore((s) => s.setSettings);
-  const next = useStore((s) => nextUp(alarms(s, new Date(), 7)));
+  useFeed((s) => s.feed);
+  const next = useStore((s) => nextUp(alarms(complete(s), new Date(), 7)));
   const [status, setStatus] = useState<PhoneStatus | null>(null);
   useEffect(() => {
     if (!onPhone) return;
@@ -102,7 +104,7 @@ export function AlertPick({ item, onChange }: { item: Item; onChange: (alerts: n
             <button type="button" aria-label={`شيل التذكير: ${alertLabel(min, timed)}`} onClick={() => onChange(list.filter((x) => x !== min))}><X /></button>
           </span>
         ))}
-        {!list.length && <span className="muted">بلا تذكير.</span>}
+        {!list.length && <span className="muted">{item.google ? 'متل ما هو بـ Google. فيك تضيف من هون كمان:' : 'بلا تذكير.'}</span>}
         <select className="chip pick" aria-label="ضيف تذكير" value="" onChange={(e) => { if (e.target.value === 'own') setCustom(true); else add(Number(e.target.value)); }}>
           <option value="" disabled>+ ضيف تذكير</option>
           {(timed ? TIMED : UNTIMED).filter((m) => !list.includes(m)).map((m) => <option key={m} value={m}>{alertLabel(m, timed)}</option>)}

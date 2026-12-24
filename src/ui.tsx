@@ -1,7 +1,7 @@
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Repeat2, Star, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import type { Area, ISO, Item, Period, Step } from './types';
-import { addDays, addMonths, DAYS_SHORT, dayOf, fmtDay, fmtNear, fmtTime, MONTHS, monthGrid, monthOf, num, startOfWeek, todayISO, weekday, yearOf } from './lib/dates';
+import { addDays, addMonths, DAYS_SHORT, dayOf, fmtDay, fmtNear, fmtRange, fmtTime, MONTHS, monthGrid, monthOf, num, startOfWeek, todayISO, weekday, yearOf } from './lib/dates';
 import { areaOf, isDone, stepDone, toggleStep } from './lib/plan';
 import { Thumb } from './views/photos';
 import { deleteItem, openSheet, useStore, useUi } from './store';
@@ -41,6 +41,12 @@ export function useMedia(query: string): boolean {
   return on;
 }
 export const WIDE = '(min-width: 1000px)';
+
+/** An item's colour: its area's, or its calendar's at Google. */
+export function useColor(item: Item): string {
+  const area = useArea(item);
+  return area ? areaColor(area) : item.source?.color ?? areaColor();
+}
 
 export const areaColor = (a?: Area): string => (a ? `var(--a${a.color % 6})` : 'var(--soft)');
 export function useArea(x: { areaId?: string; projectId?: string; goalId?: string }): Area | undefined {
@@ -161,27 +167,30 @@ export function Row({ item, on, showDate, as: Tag = 'li', children }: { item: It
   const toggle = useStore((s) => s.toggleItem);
   const project = useStore((s) => s.projects.find((p) => p.id === item.projectId));
   const area = useArea(item);
+  const color = useColor(item);
   const today = useToday();
   const done = isDone(item, on);
   return (
     <Tag className={`row ${done ? 'is-done' : ''} ${item.star ? 'is-star' : ''} ${item.steps?.length ? 'has-steps' : ''}`}>
       {item.kind === 'task'
         ? <Tick on={done} onToggle={() => toggle(item.id, on)} label={`خلّصت: ${item.title}`} color={area && areaColor(area)} />
-        : <i className="event-mark" style={{ background: areaColor(area) }} />}
+        : <i className="event-mark" style={{ background: color }} />}
       <button className="row-body" onClick={() => openSheet({ type: 'item', id: item.id, on })}>
         <span className="row-title">{item.title}</span>
         <span className="row-meta">
           {item.time && <span>{fmtTime(item.time)}</span>}
-          {showDate && item.date && <span className={item.date < today && !done ? 'late' : ''}>{fmtNear(item.date, today)}</span>}
+          {item.until && <span>{fmtRange(item.date!, item.until)}</span>}
+          {showDate && item.date && !item.until && <span className={item.date < today && !done ? 'late' : ''}>{fmtNear(item.date, today)}</span>}
           {showDate && !item.date && item.week && <span>أسبوع {fmtDay(item.week)}</span>}
           {(project || area) && <span className="tag" style={{ '--c': areaColor(area) } as CSSProperties}>{project?.title ?? area?.name}</span>}
+          {!project && !area && item.source?.calendar && <span className="tag" style={{ '--c': color } as CSSProperties}>{item.source.calendar}</span>}
           {item.repeat && <Repeat2 aria-label="بتتكرر" />}
         </span>
       </button>
       {!!item.photos?.length && <Thumb photos={item.photos} />}
       {item.star && !done && <Star className="star" aria-label="مهمة" />}
       {children}
-      <button className="icon-btn row-del" aria-label={`احذف: ${item.title}`} onClick={() => deleteItem(item, on)}><Trash2 /></button>
+      {!item.google && <button className="icon-btn row-del" aria-label={`احذف: ${item.title}`} onClick={() => deleteItem(item, on)}><Trash2 /></button>}
       {!!item.steps?.length && <RowSteps item={item} on={on} />}
     </Tag>
   );

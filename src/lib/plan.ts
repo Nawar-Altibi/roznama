@@ -5,7 +5,7 @@ import { addDays, dayOf, diffDays, monthOf, startOfWeek, toMinutes, weekday, yea
 
 export function occursOn(item: Item, iso: ISO): boolean {
   if (!item.date || iso < item.date) return false;
-  if (!item.repeat) return item.date === iso;
+  if (!item.repeat) return iso <= (item.until ?? item.date);
   if (item.skip?.includes(iso)) return false;
   const { every, days } = item.repeat;
   if (every === 'day') return true;
@@ -34,10 +34,15 @@ export const toggleStep = (item: Item, id: string, on: ISO): Step[] =>
 export const photoIds = (d: Pick<Data, 'items' | 'projects' | 'days'>): Set<string> =>
   new Set([...d.items, ...d.projects, ...Object.values(d.days)].flatMap((x) => x.photos ?? []).map((p) => p.id));
 
-const byPlan = (a: Item, b: Item) =>
-  (a.time ?? '99').localeCompare(b.time ?? '99') || a.order - b.order;
+/** All-day events lead the day; tasks with no hour come after what has one. */
+const when = (i: Item) => i.time ?? (i.kind === 'event' ? '' : '99');
+const byPlan = (a: Item, b: Item) => when(a).localeCompare(when(b)) || a.order - b.order;
 
-export const itemsOn = (items: Item[], iso: ISO): Item[] => items.filter((i) => occursOn(i, iso)).sort(byPlan);
+/** One day of something that takes several: its hour is on the first, and that day ends at midnight. */
+const dayOfMany = (i: Item, iso: ISO): Item =>
+  !i.until || !i.time ? i : iso === i.date ? { ...i, minutes: 24 * 60 - toMinutes(i.time) } : { ...i, time: undefined, minutes: undefined };
+
+export const itemsOn = (items: Item[], iso: ISO): Item[] => items.filter((i) => occursOn(i, iso)).map((i) => dayOfMany(i, iso)).sort(byPlan);
 
 /** One-off tasks whose day, or whose week, went by unfinished. */
 export const overdue = (items: Item[], today: ISO, weekStart: number): Item[] => {
