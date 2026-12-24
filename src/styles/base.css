@@ -109,6 +109,8 @@ body {
   overflow-x: clip;
   accent-color: var(--rose);
 }
+/* In the Android app the page runs under the clock and battery, whose icons are always light. */
+body::before { content: ''; position: fixed; inset: 0 0 auto; z-index: 6; height: env(safe-area-inset-top, 0px); background: var(--rail); }
 ::selection { background: var(--bright); color: var(--bright-ink); }
 h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
 ul { list-style: none; }
@@ -369,7 +371,7 @@ dialog::backdrop { background: var(--veil); }
   .sheet header::before { content: ''; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--line); }
   .sheet-body { padding: 8px 20px 24px; }
   .sheet footer { padding-inline: 20px; }
-  .palette { margin-top: 12px; }
+  .palette { margin-top: calc(12px + env(safe-area-inset-top, 0px)); }
   .quick-foot { flex-wrap: wrap; }
   .quick-foot p { flex-basis: 100%; }
   .quick-foot .btn { flex: 1; }
