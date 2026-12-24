@@ -1,4 +1,4 @@
-import type { Data, Goal, Habit, ISO, Item, Project } from '../types';
+import type { Data, Goal, Habit, ISO, Item, Project, Step } from '../types';
 import { addDays, dayOf, diffDays, monthOf, startOfWeek, toMinutes, weekday, yearElapsed, yearOf } from './dates';
 
 /* ---------- items ---------- */
@@ -19,6 +19,16 @@ export function occursOn(item: Item, iso: ISO): boolean {
 
 export const isDone = (item: Item, iso?: ISO): boolean =>
   item.repeat ? !!iso && !!item.doneDays?.includes(iso) : !!item.doneOn;
+
+/** The steps of a repeating task start empty every time it comes round. */
+export const stepDone = (item: Item, step: Step, on: ISO): boolean => (item.repeat ? !!step.doneDays?.includes(on) : step.done);
+export const toggleStep = (item: Item, id: string, on: ISO): Step[] =>
+  (item.steps ?? []).map((s) => {
+    if (s.id !== id) return s;
+    if (!item.repeat) return { ...s, done: !s.done };
+    const days = s.doneDays ?? [];
+    return { ...s, doneDays: days.includes(on) ? days.filter((d) => d !== on) : [...days, on] };
+  });
 
 const byPlan = (a: Item, b: Item) =>
   (a.time ?? '99').localeCompare(b.time ?? '99') || a.order - b.order;

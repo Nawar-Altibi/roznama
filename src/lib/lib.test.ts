@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Data, Goal, Habit, Item } from '../types';
 import { addMonths, count, fmtHijri, monthGrid, startOfWeek, yearElapsed } from './dates';
 import { parseQuick } from './parse';
-import { bestStreak, dayScore, goalPace, goalProgress, habitRate, layoutDay, occursOn, overdue, streak } from './plan';
+import { bestStreak, dayScore, goalPace, goalProgress, habitRate, layoutDay, occursOn, overdue, stepDone, streak, toggleStep } from './plan';
 
 const today = '2026-12-24'; // Thursday
 const p = (s: string, projects: { id: string; title: string }[] = []) => parseQuick(s, today, 6, projects);
@@ -128,5 +128,21 @@ describe('plan', () => {
   it('puts overlapping blocks side by side', () => {
     const b = layoutDay([item({ id: 'a', time: '09:00', minutes: 120 }), item({ id: 'b', time: '10:00' }), item({ id: 'c', time: '12:00' })]);
     expect(b.map((x) => [x.item.id, x.lane, x.lanes])).toEqual([['a', 0, 2], ['b', 1, 2], ['c', 0, 1]]);
+  });
+});
+
+describe('steps inside a task', () => {
+  const steps = [{ id: 'a', title: 'a', done: false }, { id: 'b', title: 'b', done: true }];
+  const one: Item = { id: 't', kind: 'task', title: 't', order: 0, date: today, steps };
+  it('stay ticked in a one-off task', () => {
+    const next = { ...one, steps: toggleStep(one, 'a', today) };
+    expect(next.steps.map((s) => stepDone(next, s, '2027-01-01'))).toEqual([true, true]);
+  });
+  it('belong to their day in a repeating task', () => {
+    const daily: Item = { ...one, repeat: { every: 'day' } };
+    const next = { ...daily, steps: toggleStep(daily, 'a', today) };
+    expect(next.steps.map((s) => stepDone(next, s, today))).toEqual([true, false]);
+    expect(next.steps.map((s) => stepDone(next, s, '2026-12-25'))).toEqual([false, false]);
+    expect(toggleStep(next, 'a', today)[0].doneDays).toEqual([]);
   });
 });

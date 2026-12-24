@@ -1,9 +1,9 @@
-import { Check, ChevronLeft, ChevronRight, Repeat2, Star, X } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import type { Area, ISO, Item, Period } from './types';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Repeat2, Star, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import type { Area, ISO, Item, Period, Step } from './types';
 import { addDays, addMonths, DAYS_SHORT, dayOf, fmtDay, fmtNear, fmtTime, MONTHS, monthGrid, monthOf, num, startOfWeek, todayISO, weekday, yearOf } from './lib/dates';
-import { areaOf, isDone } from './lib/plan';
-import { openSheet, useStore, useUi } from './store';
+import { areaOf, isDone, stepDone, toggleStep } from './lib/plan';
+import { deleteItem, openSheet, useStore, useUi } from './store';
 
 /** Today's date, refreshed when midnight passes or the app is opened again. */
 export function useToday(): ISO {
@@ -151,7 +151,7 @@ export function Row({ item, on, showDate, as: Tag = 'li', children }: { item: It
   const today = useToday();
   const done = isDone(item, on);
   return (
-    <Tag className={`row ${done ? 'is-done' : ''} ${item.star ? 'is-star' : ''}`}>
+    <Tag className={`row ${done ? 'is-done' : ''} ${item.star ? 'is-star' : ''} ${item.steps?.length ? 'has-steps' : ''}`}>
       {item.kind === 'task'
         ? <Tick on={done} onToggle={() => toggle(item.id, on)} label={`خلّصت: ${item.title}`} color={area && areaColor(area)} />
         : <i className="event-mark" style={{ background: areaColor(area) }} />}
@@ -167,7 +167,61 @@ export function Row({ item, on, showDate, as: Tag = 'li', children }: { item: It
       </button>
       {item.star && !done && <Star className="star" aria-label="مهمة" />}
       {children}
+      <button className="icon-btn row-del" aria-label={`احذف: ${item.title}`} onClick={() => deleteItem(item, on)}><Trash2 /></button>
+      {!!item.steps?.length && <RowSteps item={item} on={on} />}
     </Tag>
+  );
+}
+
+/** «٢ من ٥» under a task; opens in place to tick. */
+function RowSteps({ item, on }: { item: Item; on: ISO }) {
+  const patch = useStore((s) => s.patch);
+  const area = useArea(item);
+  const steps = item.steps!;
+  const done = steps.filter((s) => stepDone(item, s, on)).length;
+  return (
+    <details className="row-steps">
+      <summary aria-label={`المهام الفرعية: خلص ${done} من ${steps.length}`}><i style={{ '--p': done / steps.length } as CSSProperties} />{num(done)} من {num(steps.length)}<ChevronDown aria-hidden /></summary>
+      <ul>{steps.map((s) => {
+        const ticked = stepDone(item, s, on);
+        return (
+          <li key={s.id} className={ticked ? 'is-done' : ''}>
+            <Tick on={ticked} label={s.title} color={area && areaColor(area)} onToggle={() => patch('items', item.id, { steps: toggleStep(item, s.id, on) })} />
+            <span className="row-title">{s.title}</span>
+          </li>
+        );
+      })}</ul>
+    </details>
+  );
+}
+
+/** A checklist to write and tick, inside a goal or a task. */
+export function StepList({ steps, isOn, onToggle, onChange, color, label }: {
+  steps: Step[]; isOn: (s: Step) => boolean; onToggle: (id: string) => void; onChange: (steps: Step[]) => void; color?: string; label: string;
+}) {
+  const [text, setText] = useState('');
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    onChange([...steps, { id: crypto.randomUUID(), title: text.trim(), done: false }]);
+    setText('');
+  };
+  return (
+    <div className="steps">
+      {steps.length > 0 && <ul>{steps.map((s) => (
+        <li key={s.id} className={`row ${isOn(s) ? 'is-done' : ''}`}>
+          <Tick on={isOn(s)} label={s.title} color={color} onToggle={() => onToggle(s.id)} />
+          <AutoText className="row-title" value={s.title} required aria-label={label} onSave={(title) => onChange(steps.map((x) => (x.id === s.id ? { ...x, title } : x)))} />
+          <button className="icon-btn" aria-label={`شيل: ${s.title}`} onClick={() => onChange(steps.filter((x) => x.id !== s.id))}><X /></button>
+        </li>
+      ))}</ul>}
+      <form className="quick" onSubmit={add}>
+        <div className="quick-line">
+          <Plus aria-hidden /><input value={text} maxLength={160} onChange={(e) => setText(e.target.value)} placeholder={`${label} جديدة…`} aria-label={`${label} جديدة`} />
+          {text.trim() && <button className="btn small">ضيف</button>}
+        </div>
+      </form>
+    </div>
   );
 }
 

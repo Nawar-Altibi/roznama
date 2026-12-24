@@ -41,6 +41,14 @@ describe('two devices', () => {
     const m = both(b, data({ items: [task('r', { doneDays: ['01', '02', '03'] })] }), data({ items: [task('r', { doneDays: ['02', '04'] })] }));
     expect(m.items[0].doneDays!.toSorted()).toEqual(['02', '03', '04']);
   });
+  it('keeps the steps each one ticked or added, on their days', () => {
+    const step = (id: string, x = {}) => ({ id, title: id, done: false, ...x });
+    const m = both(data({ items: [task('t', { steps: [step('a'), step('b')] })] }),
+      data({ items: [task('t', { steps: [step('a', { done: true, doneDays: ['01'] }), step('b'), step('c')] })] }),
+      data({ items: [task('t', { steps: [step('a', { doneDays: ['02'] }), step('b', { done: true })] })] }));
+    expect(m.items[0].steps!.map((s) => [s.id, s.done])).toEqual([['a', true], ['b', true], ['c', false]]);
+    expect(m.items[0].steps![0].doneDays!.toSorted()).toEqual(['01', '02']);
+  });
   it('never leaves a task on a day and in a week pool at once', () => {
     const b = data({ items: [task('a', { date: '2026-12-24' })] });
     const m = both(b, data({ items: [task('a', { week: '2026-12-26' })] }), data({ items: [task('a', { date: '2026-12-25' })] }));

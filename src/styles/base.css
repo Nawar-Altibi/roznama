@@ -261,6 +261,19 @@ ul > .row:last-child, .movable:last-child > .row { border-bottom-color: transpar
 .event-mark { width: 10px; height: 10px; border-radius: 3px; margin-inline: 17px; flex: none; }
 .row-acts { display: flex; gap: 6px; }
 
+.row-del { width: 40px; color: var(--soft); }
+.row-del svg { width: 18px; height: 18px; }
+.row.has-steps { flex-wrap: wrap; }
+.row-steps { flex: 1 0 100%; margin: -6px 0 6px; padding-inline-start: 48px; }
+.row-steps summary { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding-inline-end: 8px; font-size: var(--t-xs); color: var(--soft); cursor: pointer; list-style: none; border-radius: 6px; }
+.row-steps summary::-webkit-details-marker { display: none; }
+.row-steps summary i { width: 34px; height: 5px; border-radius: 3px; background: linear-gradient(to left, var(--done) calc(var(--p) * 100%), var(--line) 0); }
+.row-steps summary svg { width: 14px; height: 14px; transition: transform 180ms var(--out); }
+.row-steps[open] summary svg { transform: rotate(180deg); }
+.row-steps li { display: flex; align-items: center; min-height: 40px; margin-inline-start: -12px; }
+.row-steps .tick svg { width: 20px; height: 20px; border-radius: 7px; }
+.row-steps .row-title { flex: 1; min-width: 0; font-size: var(--t-sm); font-weight: 400; }
+
 .tick { position: relative; width: 44px; height: 44px; display: grid; place-items: center; flex: none; transition: transform 140ms var(--out); }
 .tick svg { width: 24px; height: 24px; padding: 2px; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--c, var(--soft)); fill: none; stroke: var(--done-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: background-color 160ms, box-shadow 160ms; }
 .tick path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 200ms var(--out); }
@@ -315,6 +328,9 @@ dialog::backdrop { background: var(--veil); }
 .palette .quick-found { min-height: 44px; padding-top: 6px; }
 .quick-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 12px 6px 0; border-top: 1px solid var(--line); }
 .quick-foot p { flex: 1; font-size: var(--t-xs); }
+.ask { width: min(400px, calc(100vw - 24px)); padding: 22px; }
+.ask[open] { display: grid; gap: 10px; }
+.ask p { margin-bottom: 8px; line-height: 1.7; }
 .hits { max-height: 50vh; overflow-y: auto; }
 .hits li { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 6px 12px; border-radius: var(--r); cursor: pointer; }
 .hits li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -338,8 +354,9 @@ dialog::backdrop { background: var(--veil); }
   .row-body:hover .row-title { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 2px; text-underline-offset: 6px; }
   .is-done .row-body:hover .row-title { text-decoration: line-through; }
   .tick:not([aria-checked='true']):hover svg { background: color-mix(in oklab, var(--c, var(--soft)) 22%, transparent); }
-  .row-acts, .pull { opacity: 0; transition: opacity 120ms; }
-  .row:hover .row-acts, .row:hover .pull, .row:focus-within .row-acts, .row:focus-within .pull { opacity: 1; }
+  .row-acts, .pull, .row-del { opacity: 0; transition: opacity 120ms; }
+  .row:is(:hover, :focus-within) :is(.row-acts, .pull, .row-del) { opacity: 1; }
+  .row-del:hover { color: var(--rose-ink); }
 }
 
 /* ---------- phone and tablet ---------- */

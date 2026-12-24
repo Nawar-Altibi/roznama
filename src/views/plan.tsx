@@ -1,11 +1,11 @@
-import { ArrowDownToLine, CalendarRange, Check, Flag, Plus, Target, X } from 'lucide-react';
+import { ArrowDownToLine, CalendarRange, Check, Flag, Plus, Target } from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom';
 import type { Goal, Item, Project, ProjectStatus } from '../types';
 import { addDays, count, DAYS, diffDays, fmtDay, fmtNear, num, startOfWeek, weekday, yearOf } from '../lib/dates';
 import { goalPace, goalProgress, inbox, overdue, projectProgress } from '../lib/plan';
 import { openSheet, undoable, useStore } from '../store';
-import { AreaPick, areaColor, AutoText, Choice, Empty, Field, Head, MiniMonth, Pager, Progress, Row, Sheet, Tick, useArea, useToday } from '../ui';
+import { AreaPick, areaColor, AutoText, Choice, Empty, Field, Head, MiniMonth, Pager, Progress, Row, Sheet, StepList, useArea, useToday } from '../ui';
 import { QuickAdd } from '../quick-add';
 
 const PlanTabs = () => (
@@ -266,7 +266,6 @@ export function GoalSheet({ id, onClose }: { id: string; onClose: () => void }) 
   const s = useStore();
   const today = useToday();
   const go = useNavigate();
-  const [step, setStep] = useState('');
   const g = s.goals.find((x) => x.id === id);
   const area = useArea(g ?? {});
   if (!g) return null;
@@ -288,20 +287,10 @@ export function GoalSheet({ id, onClose }: { id: string; onClose: () => void }) 
       <Field label="كيف بتقيسه؟" group>
         <Choice label="كيف بتقيسه" value={g.measure} onChange={(measure) => set({ measure })} options={[['steps', 'خطوات'], ['number', 'رقم'], ['habit', 'عادة']]} />
       </Field>
-      {g.measure === 'steps' && (
-        <div className="steps">
-          <ul>{steps.map((x) => (
-            <li key={x.id} className={`row ${x.done ? 'is-done' : ''}`}>
-              <Tick on={x.done} label={x.title} color={areaColor(area)} onToggle={() => set({ steps: steps.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)) })} />
-              <AutoText className="row-title" value={x.title} required aria-label="خطوة" onSave={(title) => set({ steps: steps.map((y) => (y.id === x.id ? { ...y, title } : y)) })} />
-              <button className="icon-btn" aria-label={`شيل: ${x.title}`} onClick={() => set({ steps: steps.filter((y) => y.id !== x.id) })}><X /></button>
-            </li>
-          ))}</ul>
-          <form className="quick" onSubmit={(e) => { e.preventDefault(); if (step.trim()) { set({ steps: [...steps, { id: crypto.randomUUID(), title: step.trim(), done: false }] }); setStep(''); } }}>
-            <div className="quick-line"><Plus aria-hidden /><input value={step} maxLength={160} onChange={(e) => setStep(e.target.value)} placeholder="خطوة جديدة…" aria-label="خطوة جديدة" /></div>
-          </form>
-        </div>
-      )}
+      {g.measure === 'steps' && <StepList
+        label="خطوة" steps={steps} color={areaColor(area)} isOn={(x) => x.done} onChange={(next) => set({ steps: next })}
+        onToggle={(sid) => set({ steps: steps.map((x) => (x.id === sid ? { ...x, done: !x.done } : x)) })}
+      />}
       {g.measure === 'number' && (
         <div className="fields">
           <Field label="وصلت لـ"><input className="input" inputMode="numeric" value={num(g.current ?? 0)} onChange={(e) => set({ current: number(e.target.value) })} /></Field>

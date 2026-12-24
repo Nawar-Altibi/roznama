@@ -15,7 +15,7 @@ import { Habits } from './views/habits';
 import { SyncMark } from './views/account';
 import { Settings } from './views/settings';
 import { Setup } from './views/setup';
-import { Sheets } from './views/sheets';
+import { AskDelete, Sheets } from './views/sheets';
 
 const capture = () => useUi.setState({ capture: {} });
 const search = () => useUi.setState({ search: true });
@@ -78,7 +78,7 @@ function Shell() {
       )}
       <main className="page"><Outlet /></main>
       {!wide && <Tabs />}
-      <Sheets /><Capture /><Search />
+      <Sheets /><Capture /><Search /><AskDelete />
     </div>
   );
 }

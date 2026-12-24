@@ -25,6 +25,7 @@ export interface Item {
   doneDays?: ISO[];
   /** Occurrences removed from a repeating item. */
   skip?: ISO[];
+  steps?: Step[];
   order: number;
 }
 
@@ -45,6 +46,8 @@ export interface Step {
   id: string;
   title: string;
   done: boolean;
+  /** In a repeating task: the days this step was finished. */
+  doneDays?: ISO[];
 }
 
 export interface Goal {

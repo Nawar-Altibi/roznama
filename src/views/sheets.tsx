@@ -1,10 +1,10 @@
 import { CalendarCheck, Star, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ISO, Item, Repeat } from '../types';
 import { addDays, count, fmtFull, fmtLength, fmtRange, num, startOfWeek, weekday, weekDays } from '../lib/dates';
-import { dayScore, habitDue, habitMet, isDone, itemsOn } from '../lib/plan';
+import { dayScore, habitDue, habitMet, isDone, itemsOn, occursOn, stepDone, toggleStep } from '../lib/plan';
 import { openSheet, undoable, useStore, useUi } from '../store';
-import { AreaPick, AutoText, Choice, DayToggles, Field, Sheet, useArea, useToday, WhenPick } from '../ui';
+import { AreaPick, areaColor, AutoText, Choice, DayToggles, Field, Sheet, StepList, useArea, useToday, WhenPick } from '../ui';
 import { repeatText } from '../quick-add';
 import { GoalSheet } from './plan';
 import { HabitSheet } from './habits';
@@ -55,6 +55,15 @@ function ItemSheet({ id, on, onClose }: { id: string; on?: ISO; onClose: () => v
         <Choice label="النوع" value={item.kind} options={[['task', 'مهمة'], ['event', 'موعد']]} onChange={(kind) => set(kind === 'event' ? { kind, date: item.date ?? today, week: undefined, doneOn: undefined } : { kind })} />
         {!isEvent && <button className="chip star-chip" aria-pressed={!!item.star} onClick={() => set({ star: !item.star || undefined })}><Star aria-hidden />أهم شي</button>}
       </div>
+      {(!isEvent || !!item.steps?.length) && (
+        <Field label="مهام فرعية" group>
+          <StepList
+            label="مهمة فرعية" steps={item.steps ?? []} color={area && areaColor(area)} isOn={(x) => stepDone(item, x, day)}
+            onToggle={(sid) => set({ steps: toggleStep(item, sid, day) })} onChange={(steps) => set({ steps: steps.length ? steps : undefined })}
+          />
+          {item.repeat && !!item.steps?.length && <p className="muted">بترجع فاضية كل مرة بتتكرر فيها المهمة.</p>}
+        </Field>
+      )}
       <Field label={item.repeat ? 'من إيمتى؟' : 'إيمتى؟'} group>
         <WhenPick date={item.date} week={item.week} onChange={(v) => {
           // Events and repeats have to start on a real day.
@@ -91,6 +100,26 @@ function ItemSheet({ id, on, onClose }: { id: string; on?: ISO; onClose: () => v
       <Field label="المجال" group><AreaPick value={item.areaId ?? area?.id} onChange={(areaId) => set({ areaId })} /></Field>
       <Field label="ملاحظات"><AutoText className="notes" value={item.notes ?? ''} placeholder="تفاصيل، رابط، عنوان…" onSave={(notes) => set({ notes: notes || undefined })} /></Field>
     </Sheet>
+  );
+}
+
+/** Deleting something that repeats. */
+export function AskDelete() {
+  const ask = useUi((s) => s.del);
+  const item = useStore((s) => s.items.find((i) => i.id === ask?.id));
+  const ref = useRef<HTMLDialogElement>(null);
+  const close = () => useUi.setState({ del: null });
+  useEffect(() => { if (ask && item && !ref.current?.open) ref.current?.showModal(); }, [ask, item]);
+  if (!ask || !item) return null;
+  const { patch, remove } = useStore.getState();
+  const on = ask.on && occursOn(item, ask.on) ? ask.on : null;
+  return (
+    <dialog ref={ref} className="palette ask" aria-label="حذف شي بيتكرر" onCancel={close} onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <p><strong>{item.title}</strong><br /><span className="muted">{item.repeat && repeatText(item.repeat)}</span></p>
+      {on && <button className="btn" onClick={() => { close(); undoable('انشالت بهاليوم بس', () => patch('items', item.id, { skip: [...(item.skip ?? []), on] })); }}>شيلها من {fmtFull(on)} بس</button>}
+      <button className="btn danger" onClick={() => { close(); undoable('انحذفت بكل أيامها', () => remove('items', item.id)); }}><Trash2 aria-hidden />احذفها بكل أيامها</button>
+      <button className="btn quiet" onClick={close}>لا، خليها</button>
+    </dialog>
   );
 }
 

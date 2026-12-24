@@ -196,9 +196,11 @@ interface Ui {
   sheet: SheetState | null;
   capture: { date?: ISO; time?: string } | null;
   search: boolean;
+  /** A repeating item about to be deleted: this day only, or all of it? */
+  del: { id: string; on?: ISO } | null;
   toast: { id: number; text: string; undo?: () => void } | null;
 }
-export const useUi = create<Ui>()(() => ({ sheet: null, capture: null, search: false, toast: null }));
+export const useUi = create<Ui>()(() => ({ sheet: null, capture: null, search: false, del: null, toast: null }));
 export const openSheet = (sheet: SheetState | null) => useUi.setState({ sheet });
 
 export function toast(text: string, undo?: () => void) {
@@ -211,4 +213,10 @@ export function undoable(text: string, change: () => void) {
   const after = clean(snapshot());
   // Takes back this change alone: whatever was done since, here or on another device, stays.
   toast(text, () => useStore.getState().replace(merge(after, before, clean(snapshot()))));
+}
+
+/** One tap and it is gone, with a way back. A repeating item asks first what is meant. */
+export function deleteItem(item: Item, on?: ISO) {
+  if (item.repeat) useUi.setState({ del: { id: item.id, on } });
+  else undoable(item.kind === 'event' ? 'انحذف الموعد' : 'انحذفت المهمة', () => useStore.getState().remove('items', item.id));
 }
