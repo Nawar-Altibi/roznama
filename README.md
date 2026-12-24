@@ -22,16 +22,26 @@ Every home here once had a paper calendar on the wall: one page a day, torn off 
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/readme/today.webp" alt="Today: the calendar page, appointments and the most important task" /><br /><b>Today</b><br />The page of the day, then what is on it</td>
+<td align="center" width="33%"><img src="docs/readme/today.webp" alt="Today on a phone: the calendar page, the week under it, the most important task and the appointments" /><br /><b>Today</b><br />The page of the day, then what is on it</td>
+<td align="center" width="33%"><img src="docs/readme/add.webp" alt="The add box over the keyboard, with day and time chips" /><br /><b>Add</b><br />Write it the way you say it: “coffee with Samer tomorrow at 5”</td>
 <td align="center" width="33%"><img src="docs/readme/week.webp" alt="The week, day by day" /><br /><b>The week</b><br />Its focus on top, and a review at the end</td>
-<td align="center" width="33%"><img src="docs/readme/tasks.webp" alt="Open tasks by day" /><br /><b>Tasks</b><br />Empty your head here, sort it later</td>
 </tr>
 <tr>
-<td align="center"><img src="docs/readme/habits.webp" alt="Habits with a circle for each day" /><br /><b>Habits</b><br />Once a day, or eight glasses of water</td>
-<td align="center"><img src="docs/readme/goals.webp" alt="Goals of the year with progress and expected pace" /><br /><b>Goals</b><br />Progress, and whether you are on pace</td>
+<td align="center"><img src="docs/readme/habits.webp" alt="Habit cards with a circle for each day" /><br /><b>Habits</b><br />Once a day, or eight glasses of water</td>
+<td align="center"><img src="docs/readme/counts.webp" alt="Countdown pads that get thinner as the day comes" /><br /><b>Countdowns</b><br />Pads that get thinner as the day comes</td>
 <td align="center"><img src="docs/readme/today-dark.webp" alt="Today in dark mode" /><br /><b>Dark mode</b><br />The same page at night</td>
 </tr>
 </table>
+
+## Made for the thumb
+
+The phone has a layout of its own, not a squeezed laptop page:
+
+- **Pull the calendar page down to tear it off.** The day closes, and tomorrow is under it.
+- **Swipe the page sideways** for the day before or after; the week strip under it does the same by weeks.
+- **Slide a task right** to throw it away, **left** to leave it for tomorrow. Both can be taken back.
+- **One + in the corner of every screen.** The box opens over the keyboard, already set to the day or project you are looking at, and stays open for the next line.
+- Four tabs in a floating dock, a header that stays put while you scroll, and small taps you can feel.
 
 ## What it does
 
@@ -41,11 +51,13 @@ Every home here once had a paper calendar on the wall: one page a day, torn off 
 - **Reminders that ring with the app closed**, through a small Android app around the site.
 - **Several reminders for one item**, any stretch before it.
 - **Google Calendar, one way:** the Android app reads the phone’s calendar, and the laptop shows it too.
-- **Countdown pads** that get thinner as the day comes.
+- **Goals of the year** with their progress, and whether you are on pace.
 - **Photos** on tasks, events, projects and the day’s note.
 - **Subtasks**, ticked in place, and a bin beside every task with a few seconds to change your mind.
 
-<img src="docs/readme/laptop.webp" alt="The week on a laptop" width="100%" />
+<img src="docs/readme/laptop.webp" alt="The week on a laptop, seven days side by side" width="100%" />
+
+On a laptop the week opens to seven columns and tasks are dragged between days. The keys work in the Arabic layout too: <kbd>N</kbd> adds, <kbd>/</kbd> searches, and <kbd>T</kbd> <kbd>W</kbd> <kbd>M</kbd> <kbd>Y</kbd> open today, the week, the month and the year.
 
 ## Run it
 
@@ -84,6 +96,8 @@ cd android
 | `src/lib/remind.ts` | What rings, and when |
 | `src/lib/sync.ts`, `src/cloud.ts` | Merging two devices, and talking to Firebase |
 | `src/styles/base.css` | The colours: Qishani tile, petrol, apricot and pomegranate |
+| `src/styles/phone.css` | Everything the phone does its own way |
+| `src/views/today-phone.tsx` | The phone’s first screen: the pad, the week strip, the day |
 | `src/photos.ts` | Photos: shrunk on the device, then saved to the account |
 | `src/lib/google.ts` | Google’s events, shown beside your own |
 | `android/…/Reminders.java` | The phone’s saved list, and the ringing |
