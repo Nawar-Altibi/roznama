@@ -142,7 +142,7 @@
   .timeline .slot { position: absolute; pointer-events: auto; }
   .slot button { display: block; width: 100%; height: 100%; overflow: hidden; padding: 7px 12px; border-radius: 12px; background: color-mix(in oklab, var(--c) 22%, var(--paper)); line-height: 1.35; transition: background-color 140ms, transform 200ms var(--out); }
   .slot button:active { transform: scale(0.98); }
-  .slot strong { display: block; font-size: var(--t-sm); font-weight: 580; overflow: clip visible; text-overflow: ellipsis; }
+  .slot strong { display: block; font-size: var(--t-sm); font-weight: 580; min-width: 0; overflow: clip visible; text-overflow: ellipsis; }
   .slot span { font-size: var(--t-xs); }
   .slot.short button { padding-block: 2px; display: flex; gap: 8px; align-items: center; white-space: nowrap; }
   .slot.is-done strong { text-decoration: line-through; opacity: 0.7; }

@@ -353,7 +353,8 @@ ul > .row:last-child, .movable:last-child > .row { border-bottom-color: transpar
 .top .bar b { background: var(--rail-ink); }
 .next-up { display: grid; border-radius: 8px; line-height: 1.45; }
 .next-up span { font-size: var(--t-xs); color: var(--rail-soft); }
-.next-up strong { font-weight: 540; font-size: var(--t-md); overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
+/* clip, for the tails of the letters; with it a long name needs min-width: 0 to be cut short, as hidden did by itself */
+.next-up strong { font-weight: 540; font-size: var(--t-md); min-width: 0; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- dialogs ---------- */
 dialog { border: 0; padding: 0; color: var(--ink); max-width: none; max-height: none; }
@@ -392,7 +393,7 @@ dialog::backdrop { background: var(--veil); }
 .ask p { margin-bottom: 8px; line-height: 1.7; }
 .hits { max-height: 50vh; overflow-y: auto; }
 .hits li { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 6px 12px; border-radius: var(--r); cursor: pointer; }
-.hits li span { flex: 1; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
+.hits li span { flex: 1; min-width: 0; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
 .hits li svg { color: var(--soft); }
 .hits [aria-selected='true'] { background: var(--hover); }
 .none { padding: 14px; }
