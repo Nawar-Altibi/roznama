@@ -9,24 +9,26 @@ import { Empty, Flick, Row, useColor, useNow } from '../ui';
 import { Pad } from '../leaf';
 import { QuickAdd } from '../quick-add';
 import { SyncMark } from './account';
+import { ReadingNow } from './books';
+import { ListeningNow } from './podcasts';
 import { CountStrip } from './countdowns';
 import { Closed, Days, Look, minutesOf, NextUp, Pull, useGoDay, type Day } from './day';
-import { HabitTile } from './habits';
+import { byHand, RankSort, TaskHint, TaskList, TaskSorter } from '../tasks';
+import { HabitTiles } from './habits';
 
 /** Today on a phone: the leaf and the day in one look, the week to walk through, then what there is to do. */
 export function PhoneToday(day: Day) {
-  const { iso, today, isToday, closed, entry, all, open, done, events, late, pool, habits, waiting, pullToday } = day;
+  const { iso, today, isToday, closed, entry, all, open, done, events, late, pool, habits, waiting, stars, groups, pullToday } = day;
   const logs = useStore((s) => s.logs);
-  const stars = open.filter((i) => i.star);
+  const hidden = useStore((s) => s.settings.hidden);
   const timed = [...events, ...open.filter((i) => !i.star && i.time)].sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
-  const rest = open.filter((i) => !i.star && !i.time);
   return (
     <>
       <Hero {...day} />
       <Days iso={iso} />
       {closed ? <Closed iso={iso} /> : (
-        <>
-          {stars.length > 0 && <section className="group big"><h2>أهم شي</h2><ul className="card">{stars.map((i) => <Row key={i.id} item={i} on={iso} />)}</ul></section>}
+        <TaskSorter groups={groups} on={iso}>
+          {stars.length > 0 && <section className="group big"><h2>أهم شي</h2><TaskList list="stars" on={iso} before={stars.filter((i) => !byHand(i)).map((i) => <Row key={i.id} item={i} on={iso} />)} /></section>}
           {timed.length > 0 && <Agenda list={timed} iso={iso} isToday={isToday} />}
           {late.length > 0 && (
             <details className="group late-group" open={late.length < 3}>
@@ -35,10 +37,11 @@ export function PhoneToday(day: Day) {
               {late.length > 1 && <button className="btn quiet" onClick={() => undoable('انتقلوا كلهم لليوم', () => late.forEach(pullToday))}>كلهم لليوم</button>}
             </details>
           )}
-          {(rest.length > 0 || (iso >= today && all.length > 0)) && (
+          {(groups.rest.items.length > 0 || (iso >= today && all.length > 0)) && (
             <section className="group">
-              <h2>{stars.length ? 'باقي المهام' : 'المهام'}</h2>
-              <ul className="card">{rest.map((i) => <Row key={i.id} item={i} on={iso} />)}{iso >= today && <li><QuickAdd defaults={{ date: iso }} placeholder="ضيف مهمة لهاليوم…" /></li>}</ul>
+              <h2>{stars.length ? 'باقي المهام' : 'المهام'}<RankSort items={groups.rest.items} /></h2>
+              <TaskList list="rest" on={iso} after={iso >= today && <li><QuickAdd defaults={{ date: iso }} placeholder="ضيف مهمة لهاليوم…" /></li>} />
+              <TaskHint of={groups.rest.items} />
             </section>
           )}
           {!all.length && iso >= today && (
@@ -49,14 +52,16 @@ export function PhoneToday(day: Day) {
           {habits.length > 0 && (
             <section className="group">
               <h2>العادات <span>{num(habits.filter((h) => habitMet(h, logs, iso)).length)} من {num(habits.length)}</span></h2>
-              <ul className="habit-tiles">{habits.map((h) => <HabitTile key={h.id} habit={h} on={iso} locked={iso > today} />)}</ul>
+              <HabitTiles habits={habits} on={iso} locked={iso > today} />
             </section>
           )}
-          {isToday && <CountStrip />}
+          {isToday && !hidden?.books && <ReadingNow />}
+          {isToday && !hidden?.podcasts && <ListeningNow />}
+          {isToday && !hidden?.countdowns && <CountStrip />}
           {pool.length > 0 && (
             <section className="group">
               <h2>إذا ضل وقت <span>من مهام الأسبوع</span></h2>
-              <ul className="card">{pool.map((i) => <Row key={i.id} item={i} on={iso}><Pull onClick={() => pullToday(i)} label={isToday ? 'لليوم' : 'لهاليوم'} /></Row>)}</ul>
+              <TaskList list="pool" on={iso} tools={(i) => <Pull onClick={() => pullToday(i)} label={isToday ? 'لليوم' : 'لهاليوم'} />} />
             </section>
           )}
           {done.length > 0 && (
@@ -67,7 +72,7 @@ export function PhoneToday(day: Day) {
           )}
           {waiting > 0 && <p className="muted inbox-note">عندك {count(waiting, 'مهمة وحدة', 'مهمتين', 'مهام')} بلا موعد. <Link to="/tasks">رتّبهم</Link></p>}
           {!isToday && entry?.closed && <Look iso={iso} />}
-        </>
+        </TaskSorter>
       )}
     </>
   );

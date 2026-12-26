@@ -1,6 +1,6 @@
 import type { Data, Item } from '../types';
 import { addDays, count, fmtLength, fmtTime, fromMinutes, num, toISO, toMinutes } from './dates';
-import { habitDue, habitMet, isDone, itemsOn, streak } from './plan';
+import { habitDue, habitMet, habitsOf, isDone, itemsOn, streak } from './plan';
 
 /** One notification, and the moment it is due (epoch milliseconds). */
 export interface Alarm {
@@ -70,7 +70,7 @@ export function alarms(d: Plan, now: Date, ahead = AHEAD): Alarm[] {
         push(i.alerts ? `${i.id}/${min}` : i.id, (i.time ? toMinutes(i.time) : NINE) - min, i.title, away(min, i.time, !!i.google), i.google ? { google: i.google, lead: min } : undefined);
       }
     }
-    for (const h of d.habits) {
+    for (const h of habitsOf(d)) {
       if (!h.at || !habitDue(h, day) || habitMet(h, d.logs, day)) continue;
       const run = n === 0 ? streak(h, d.logs, today) : 0;
       push(h.id, toMinutes(h.at), h.title, run > 1 ? `صرلك ${count(run, 'يوم', 'يومين', 'أيام')} ورا بعض، كمّلها اليوم` : 'هلق وقتها');

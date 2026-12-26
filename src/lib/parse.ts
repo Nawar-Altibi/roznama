@@ -9,6 +9,7 @@ export interface Parsed {
   time?: string;
   minutes?: number;
   star?: boolean;
+  priority?: 2 | 3;
   repeat?: Repeat;
   projectId?: string;
 }
@@ -79,6 +80,10 @@ export function parseQuick(
     out.projectId = p.id;
   });
   take(/(?:^|\s)!+(?=\s|$)|!+\s*$/, () => { out.star = true; });
+  take(word('(?:ب)?(?:اولويه|اولويته|اولويتها)\\s+(عاليه|متوسطه|وسط|خفيفه|منخفضه|واطيه)'), (m) => {
+    if (m[1] === 'عاليه') out.star = true;
+    else out.priority = /^(متوسطه|وسط)$/.test(m[1]) ? 2 : 3;
+  });
 
   /* repeats, before single days so "كل خميس" is not read as "this Thursday" */
   take(word(`كل\\s+(?:يوم\\s+)?(${DAY}(?:\\s+و\\s*${DAY})*)`), (m) => {

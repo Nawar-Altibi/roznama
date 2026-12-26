@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { Area, Data, DayEntry, Goal, Habit, ISO, Item, Period, Photo, Project, Settings } from './types';
+import type { FoundEpisode } from './lib/podcatalog';
+import type { Area, Book, Books, Data, DayEntry, Episode, Goal, Habit, ISO, Item, Notes, Period, Photo, Podcasts, Project, SectionKey, Settings } from './types';
 import { setDigits, todayISO } from './lib/dates';
+import { reorder } from './lib/plan';
 import { clean, merge, type Shared } from './lib/sync';
 import { onPhone } from './native';
 
@@ -36,11 +38,15 @@ interface Actions {
   add: <K extends Table>(table: K, row: New<Tables[K]>) => string;
   patch: <K extends Table>(table: K, id: string, change: Partial<Tables[K]>) => void;
   remove: (table: Table, id: string) => void;
+  /** Puts these rows in this order. */
+  arrange: (table: 'items' | 'habits', ids: string[]) => void;
   toggleItem: (id: string, on: ISO) => void;
   logHabit: (id: string, on: ISO, n: number) => void;
   setDay: (on: ISO, change: Partial<DayEntry>) => void;
   setPeriod: (key: string, change: Partial<Period>) => void;
   setSettings: (change: Partial<Settings>) => void;
+  /** Puts a section in the menus, or takes it out. */
+  show: (key: SectionKey, on: boolean) => void;
   replace: (data: Data) => void;
   /** After a sync: notes what the account holds, and takes in what came from it (null: nothing new). */
   link: (owner: string, base: string, data: Shared | null) => void;
@@ -94,6 +100,7 @@ export const useStore = create<Data & Link & Actions>()(
           }
           return next as Partial<Data>;
         }),
+      arrange: (table, ids) => set((s) => ({ [table]: reorder<Item | Habit>(s[table], ids) }) as Partial<Data>),
       toggleItem: (id, on) =>
         set((s) => ({
           items: s.items.map((i) => {
@@ -107,6 +114,8 @@ export const useStore = create<Data & Link & Actions>()(
       setDay: (on, change) => set((s) => ({ days: { ...s.days, [on]: { ...s.days[on], ...change } } })),
       setPeriod: (key, change) => set((s) => ({ periods: { ...s.periods, [key]: { ...s.periods[key], ...change } } })),
       setSettings: (change) => set((s) => ({ settings: { ...s.settings, ...change } })),
+      // The map stays even when empty, so a section shown again here is not hidden by an older copy elsewhere.
+      show: (key, on) => set((s) => { const { [key]: _, ...rest } = s.settings.hidden ?? {}; return { settings: { ...s.settings, hidden: on ? rest : { ...rest, [key]: true } } }; }),
       replace: (data) => set(data),
       link: (owner, base, data) => set((s) => (data ? { ...data, settings: { ...s.settings, ...data.settings }, owner, base } : { owner, base })),
       unlink: () => set((s) => ({ ...emptyData(), settings: { ...emptyData().settings, theme: s.settings.theme }, owner: null, base: null })),
@@ -141,9 +150,10 @@ export const snapshot = (): Data => {
 
 /* ---------- backup ---------- */
 
-export async function downloadBackup() {
+/** `notes`, `books` and `podcasts` go in the same file, beside the planner. */
+export async function downloadBackup(beside: { notes: Notes; books: Books; podcasts: Podcasts }) {
   const name = `roznama-${todayISO()}.json`;
-  const text = JSON.stringify({ app: KEY, version: 1, data: snapshot() });
+  const text = JSON.stringify({ app: KEY, version: 1, data: snapshot(), ...beside });
   if (onPhone) {
     if ((await (await import('./phone')).Phone.saveFile({ name, text })).saved) toast('انحفظت النسخة');
     return;
@@ -190,10 +200,15 @@ export type SheetState =
   | { type: 'item'; id: string; on?: ISO }
   | { type: 'project' | 'goal' | 'habit'; id: string }
   | { type: 'close-day'; on: ISO }
-  | { type: 'review'; week: ISO };
+  | { type: 'review'; week: ISO }
+  | { type: 'note-group' | 'book-done'; id: string }
+  | { type: 'new-book'; state: Book['state'] }
+  | { type: 'reading-aim' }
+  /** From nothing, from one of the shows followed, or for an episode already found. */
+  | { type: 'new-episode'; state?: Episode['state']; show?: string; found?: FoundEpisode };
 
 /** What a new item starts with, by where it is added from. */
-export type Draft = Partial<Pick<Item, 'date' | 'week' | 'time' | 'projectId' | 'goalId' | 'star' | 'countdown'>>;
+export type Draft = Partial<Pick<Item, 'date' | 'week' | 'time' | 'projectId' | 'goalId' | 'areaId' | 'star' | 'priority' | 'countdown'>>;
 
 interface Ui {
   sheet: SheetState | null;
@@ -216,13 +231,13 @@ export const linger = (id: string, on: ISO) => {
 export function toast(text: string, undo?: () => void) {
   useUi.setState({ toast: { id: Date.now(), text, undo } });
 }
-/** Runs a change and offers to take it back. */
-export function undoable(text: string, change: () => void) {
+/** Runs a change and offers to take it back. `also` takes back what was changed outside the planner with it. */
+export function undoable(text: string, change: () => void, also?: () => void) {
   const before = clean(snapshot());
   change();
   const after = clean(snapshot());
   // Takes back this change alone: whatever was done since, here or on another device, stays.
-  toast(text, () => useStore.getState().replace(merge(after, before, clean(snapshot()))));
+  toast(text, () => { useStore.getState().replace(merge(after, before, clean(snapshot()))); also?.(); });
 }
 
 /** One tap and it is gone, with a way back. A repeating item asks first what is meant. */

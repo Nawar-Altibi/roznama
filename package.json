@@ -16,6 +16,7 @@
     "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.1",
     "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
     "@fontsource-variable/alexandria": "^5.3.1",
     "@fontsource/lalezar": "^5.3.1",
     "firebase": "^13.5.1",

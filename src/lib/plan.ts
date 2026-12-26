@@ -1,5 +1,27 @@
 import type { Data, Goal, Habit, ISO, Item, Project, Step } from '../types';
-import { addDays, dayOf, diffDays, monthOf, startOfWeek, toMinutes, weekday, yearElapsed, yearOf } from './dates';
+import { addDays, addMonths, dayOf, diffDays, monthOf, startOfWeek, toMinutes, weekday } from './dates';
+
+/* ---------- order and priority ---------- */
+
+/** 1 is what matters most (the star), 4 is nothing said. */
+export type Rank = 1 | 2 | 3 | 4;
+export const RANKS: Record<Rank, string> = { 1: 'عالية', 2: 'متوسطة', 3: 'خفيفة', 4: 'بلا' };
+export const rankOf = (i: Pick<Item, 'star' | 'priority'>): Rank => (i.star ? 1 : i.priority ?? 4);
+export const ranked = (r: Rank): Pick<Item, 'star' | 'priority'> => ({ star: r === 1 || undefined, priority: r === 2 || r === 3 ? r : undefined });
+
+/** Rows put in the order given. They share out the places they already had, so the other lists they are in hold still. */
+export function reorder<T extends { id: string; order: number }>(rows: T[], ids: string[]): T[] {
+  const by = new Map(rows.map((r) => [r.id, r]));
+  const have = ids.filter((id) => by.has(id));
+  const places = have.map((id) => by.get(id)!.order).sort((a, b) => a - b);
+  // Rows made in the same instant have one place between them.
+  for (let i = 1; i < places.length; i++) places[i] = Math.max(places[i], places[i - 1] + 1);
+  const to = new Map(have.map((id, i) => [id, places[i]]));
+  return rows.map((r) => (to.has(r.id) && to.get(r.id) !== r.order ? { ...r, order: to.get(r.id)! } : r));
+}
+
+/** The same tasks by priority, and as they were within one. */
+export const byRank = <T extends Pick<Item, 'star' | 'priority'>>(items: T[]): T[] => [...items].sort((a, b) => rankOf(a) - rankOf(b));
 
 /* ---------- items ---------- */
 
@@ -94,6 +116,9 @@ export function layoutDay(items: Item[]): { item: Item; start: number; end: numb
 
 type Logs = Data['logs'];
 
+/** Those on the pages. Whoever hides the section wants none of them there, nor counted in the day. */
+export const habitsOf = (d: Pick<Data, 'habits'> & { settings?: Partial<Data['settings']> }): Habit[] => (d.settings?.hidden?.habits ? [] : d.habits);
+
 export const habitDue = (h: Habit, iso: ISO) => !h.archived && iso >= h.start && h.days.includes(weekday(iso));
 export const habitMet = (h: Habit, logs: Logs, iso: ISO) => (logs[h.id]?.[iso] ?? 0) >= h.times;
 
@@ -130,13 +155,23 @@ export function habitRate(h: Habit, logs: Logs, from: ISO, to: ISO): number | nu
 
 /* ---------- a day, a goal, a project ---------- */
 
-export function dayScore(d: Data, iso: ISO): { done: number; total: number } {
+export function dayScore(d: Pick<Data, 'items' | 'habits' | 'logs' | 'settings'>, iso: ISO): { done: number; total: number } {
   const tasks = d.items.filter((i) => i.kind === 'task' && occursOn(i, iso));
-  const habits = d.habits.filter((h) => habitDue(h, iso));
+  const habits = habitsOf(d).filter((h) => habitDue(h, iso));
   return {
     done: tasks.filter((t) => isDone(t, iso)).length + habits.filter((h) => habitMet(h, d.logs, iso)).length,
     total: tasks.length + habits.length,
   };
+}
+
+/** "2026-12", for a goal of one month. */
+export const monthKey = (g: Pick<Goal, 'year' | 'month'>) => `${g.year}-${String(g.month ?? 1).padStart(2, '0')}`;
+
+/** The first and last day a goal is given: its month, its quarter, or the whole year. */
+export function goalSpan(g: Pick<Goal, 'year' | 'month' | 'quarter'>): [ISO, ISO] {
+  const first = g.month ?? (g.quarter ? g.quarter * 3 - 2 : 1);
+  const start = `${monthKey({ year: g.year, month: first })}-01`;
+  return [start, addDays(addMonths(start, g.month ? 1 : g.quarter ? 3 : 12), -1)];
 }
 
 export function goalProgress(g: Goal, d: Pick<Data, 'habits' | 'logs'>): { value: number; target: number; ratio: number } {
@@ -147,24 +182,26 @@ export function goalProgress(g: Goal, d: Pick<Data, 'habits' | 'logs'>): { value
     target = g.steps?.length ?? 0;
   } else if (g.measure === 'habit') {
     const h = d.habits.find((x) => x.id === g.habitId);
-    value = h ? Object.entries(d.logs[h.id] ?? {}).filter(([day, n]) => yearOf(day) === g.year && n >= h.times).length : 0;
+    const during = g.month ? monthKey(g) : `${g.year}-`;
+    value = h ? Object.entries(d.logs[h.id] ?? {}).filter(([day, n]) => day.startsWith(during) && n >= h.times).length : 0;
+  } else if (g.measure === 'tick') {
+    value = g.done ? 1 : 0;
+    target = 1;
   }
   return { value, target, ratio: target > 0 ? Math.min(1, value / target) : 0 };
 }
 
 /** Where the goal should be by today if progress were even across its window. */
 export function goalPace(g: Goal, today: ISO): number {
-  if (!g.quarter) return yearElapsed(g.year, today);
-  const start = `${g.year}-${String(g.quarter * 3 - 2).padStart(2, '0')}-01`;
-  const next = g.quarter === 4 ? `${g.year + 1}-01-01` : `${g.year}-${String(g.quarter * 3 + 1).padStart(2, '0')}-01`;
-  return Math.min(1, Math.max(0, (diffDays(start, today) + 1) / diffDays(start, next)));
+  const [start, end] = goalSpan(g);
+  return Math.min(1, Math.max(0, (diffDays(start, today) + 1) / (diffDays(start, end) + 1)));
 }
 
 export function projectProgress(p: Project, items: Item[]) {
   const mine = items.filter((i) => i.projectId === p.id && i.kind === 'task' && !i.repeat);
   const open = mine.filter((i) => !i.doneOn);
   const next = [...open].sort(
-    (a, b) => Number(!!b.star) - Number(!!a.star) || (a.date ?? a.week ?? '9').localeCompare(b.date ?? b.week ?? '9') || a.order - b.order,
+    (a, b) => rankOf(a) - rankOf(b) || (a.date ?? a.week ?? '9').localeCompare(b.date ?? b.week ?? '9') || a.order - b.order,
   )[0];
   return { done: mine.length - open.length, total: mine.length, next };
 }

@@ -7,18 +7,19 @@ import {
   addDays, addMonths, count, DAYS, DAYS_SHORT, dayOf, diffDays, fmtDay, fmtFull, fmtRange, fmtTime, MONTHS, monthDays, monthGrid, monthOf, num,
   weekDays, weekday, yearElapsed, yearOf,
 } from '../lib/dates';
-import { dayScore, goalPace, goalProgress, habitDue, habitMet, isDone, itemsOn, weekPool } from '../lib/plan';
+import { dayScore, goalPace, goalProgress, habitDue, habitMet, habitsOf, isDone, itemsOn, weekPool } from '../lib/plan';
 import { useItems } from '../google';
-import { openSheet, toast, useStore, useUi } from '../store';
+import { useGround } from '../sort';
+import { openSheet, useStore, useUi } from '../store';
+import { byHand, type Group, SmallList, TaskSorter } from '../tasks';
+import { MonthGoals } from './plan';
 import { areaColor, Flick, Focus, Head, Pager, Progress, Row, useArea, useColor, useMedia, useToday, WIDE } from '../ui';
 import { Turning } from '../leaf';
 import { QuickAdd } from '../quick-add';
 
-/* ---------- moving things between days ---------- */
+/* ---------- moving things between the days of a month ---------- */
 
-const POOL = 'pool:';
-
-function Board({ children, week }: { children: ReactNode; week?: ISO }) {
+function Board({ children }: { children: ReactNode }) {
   const patch = useStore((s) => s.patch);
   const [held, setHeld] = useState<Item | null>(null);
   const sensors = useSensors(
@@ -30,10 +31,7 @@ function Board({ children, week }: { children: ReactNode; week?: ISO }) {
     setHeld(null);
     if (!item || !over || active.id === over.id) return;
     const to = String(over.id);
-    if (to.startsWith(POOL)) {
-      if (item.kind === 'event') { toast('الموعد لازمه يوم محدد.'); return; }
-      if (item.date) patch('items', item.id, { date: undefined, time: undefined, week, order: Date.now() });
-    } else if (to !== item.date) patch('items', item.id, { date: to, week: undefined, order: Date.now() });
+    if (to !== item.date) patch('items', item.id, { date: to, week: undefined, order: Date.now() });
   };
   return (
     <DndContext sensors={sensors} onDragStart={(e) => setHeld(e.active.data.current as Item)} onDragCancel={() => setHeld(null)} onDragEnd={drop}>
@@ -46,9 +44,9 @@ function Board({ children, week }: { children: ReactNode; week?: ISO }) {
 }
 
 /** Repeating items stay put: their days come from the repeat, not from where they are dropped. Google's are moved there. */
-function Movable({ item, as: Tag = 'li', children }: { item: Item; as?: 'li' | 'div'; children: ReactNode }) {
+function Movable({ item, children }: { item: Item; children: ReactNode }) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: item.id, data: item, disabled: !!item.repeat || !!item.google });
-  return <Tag ref={setNodeRef as (el: HTMLElement | null) => void} {...listeners} className={`movable ${isDragging ? 'dragging' : ''}`}>{children}</Tag>;
+  return <div ref={setNodeRef} {...listeners} className={`movable ${isDragging ? 'dragging' : ''}`}>{children}</div>;
 }
 
 function Drop({ id, className, children, ...rest }: { id: string; className: string; children: ReactNode; 'aria-label'?: string }) {
@@ -67,6 +65,15 @@ export function Week() {
   const week = days[0];
   const isNow = days.includes(today);
   const pool = weekPool(s.items, week);
+  const items = useItems();
+  const groups: Record<string, Group> = {
+    ...Object.fromEntries(days.map((d) => [d, {
+      items: itemsOn(items, d).filter(byHand),
+      put: (i: Item) => (i.repeat || i.date === d ? null : { date: d, week: undefined }),
+    }])),
+    pool: { items: pool, put: (i) => (i.kind === 'event' || i.repeat || !i.date ? null : { date: undefined, time: undefined, week }) },
+  };
+  const loose = days.flatMap((d) => itemsOn(items, d)).filter((i) => !byHand(i) && !i.repeat && !i.google);
   const wide = useMedia(WIDE);
   // On a phone the week opens at today; the days behind it are folded away.
   const folded = !wide && isNow ? days.filter((d) => d < today) : [];
@@ -80,51 +87,57 @@ export function Week() {
         <Pager what="الأسبوع" onMove={(n) => setAt(addDays(at, n * 7))} onNow={() => setAt(today)} isNow={isNow} nowLabel="هالأسبوع" />
         {wide && review}
       </Head>
-      <Board week={week}>
+      <TaskSorter groups={groups} loose={loose} on={today}>
         {folded.length > 0 && <details className="done-group folded"><summary><ChevronDown aria-hidden />أول الأسبوع <span>{count(folded.length, 'يوم', 'يومين', 'أيام')}</span></summary>{folded.map((d) => <WeekDay key={d} iso={d} />)}</details>}
         {wide ? <Turning at={week}>{sheets}</Turning> : sheets}
-        <Drop id={`${POOL}${week}`} className="pool" aria-label="مهام الأسبوع بلا يوم">
+        <Ground list="pool" className="pool" aria-label="مهام الأسبوع بلا يوم">
           <h2>لهالأسبوع، بلا يوم محدد</h2>
           <p className="muted wide-only">اسحب المهمة لليوم يلي بيناسبك.</p>
-          <ul className="card">{pool.map((i) => <Movable key={i.id} item={i}><Row as="div" item={i} on={today} /></Movable>)}</ul>
+          <ul className="card"><SmallList list="pool" on={today} loose={[]} /></ul>
           <QuickAdd defaults={{ week }} placeholder="مهمة لهالأسبوع…" />
-        </Drop>
-      </Board>
+        </Ground>
+      </TaskSorter>
     </>
   );
+}
+
+function Ground({ list, className, children, ...rest }: { list: string; className: string; children: ReactNode; 'aria-label'?: string }) {
+  const { ref, over } = useGround(list);
+  return <section ref={ref} className={`${className} ${over ? 'over' : ''}`} {...rest}>{children}</section>;
 }
 
 function WeekDay({ iso }: { iso: ISO }) {
   const today = useToday();
   const s = useStore();
   const list = itemsOn(useItems(), iso);
-  const habits = s.habits.filter((h) => habitDue(h, iso));
+  const habits = habitsOf(s).filter((h) => habitDue(h, iso));
   const met = habits.filter((h) => habitMet(h, s.logs, iso)).length;
   const to = iso === today ? '/' : `/day/${iso}`;
   const wide = useMedia(WIDE);
   const add = () => useUi.setState({ capture: { date: iso } });
   const when = `${iso === today ? 'now' : ''} ${iso < today ? 'past' : ''} ${weekday(iso) === 5 ? 'friday' : ''}`;
+  const rows = <SmallList list={iso} on={iso} loose={list.filter((i) => !byHand(i))} />;
   if (!wide) return (
-    <Drop id={iso} className={`day-row ${when}`} aria-label={fmtFull(iso)}>
+    <Ground list={iso} className={`day-row ${when}`} aria-label={fmtFull(iso)}>
       <Link to={to}><span>{DAYS_SHORT[weekday(iso)]}</span><b>{num(dayOf(iso))}</b></Link>
       <div className={list.length ? 'day-list' : 'day-list none'}>
-        {list.length > 0 && <ul className="card">{list.map((i) => <Movable key={i.id} item={i}><Row as="div" item={i} on={iso} /></Movable>)}</ul>}
+        {list.length > 0 && <ul className="card">{rows}</ul>}
         <footer>
           {list.length ? habits.length > 0 && iso <= today && <span>العادات {num(met)} من {num(habits.length)}</span> : <span>ما في شي لسا</span>}
           <button className="icon-btn" aria-label={`ضيف ليوم ${fmtFull(iso)}`} onClick={add}><Plus /></button>
         </footer>
       </div>
-    </Drop>
+    </Ground>
   );
   return (
-    <Drop id={iso} className={`week-day ${when}`} aria-label={fmtFull(iso)}>
+    <Ground list={iso} className={`week-day ${when}`} aria-label={fmtFull(iso)}>
       <header>
         <Link to={to}><span>{DAYS[weekday(iso)]}</span><b>{num(dayOf(iso))}</b></Link>
         <button className="icon-btn" aria-label={`ضيف ليوم ${fmtFull(iso)}`} onClick={add}><Plus /></button>
       </header>
-      <ul className="compact">{list.map((i) => <Movable key={i.id} item={i}><Row as="div" item={i} on={iso} /></Movable>)}</ul>
+      <ul className="compact">{rows}</ul>
       {habits.length > 0 && iso <= today && <footer>العادات {num(met)}/{num(habits.length)}</footer>}
-    </Drop>
+    </Ground>
   );
 }
 
@@ -157,7 +170,7 @@ export function Month() {
             >{num(dayOf(d))}</button>
             {wide ? (
               <>
-                {list.slice(0, list.length > 4 ? 3 : 4).map((i) => <Movable as="div" key={i.id} item={i}><Chip item={i} on={d} /></Movable>)}
+                {list.slice(0, list.length > 4 ? 3 : 4).map((i) => <Movable key={i.id} item={i}><Chip item={i} on={d} /></Movable>)}
                 {list.length > 4 && <Link className="more" to={`/day/${d}`}>و{num(list.length - 3)} كمان</Link>}
               </>
             ) : <span className="pips">{list.slice(0, 4).map((i) => <Pip key={i.id} item={i} />)}</span>}
@@ -178,6 +191,7 @@ export function Month() {
           <ul className="card stays">{itemsOn(items, day).map((i) => <Row key={i.id} item={i} on={day} />)}<li><QuickAdd defaults={{ date: day }} placeholder={`ضيف لـ ${fmtDay(day)}…`} /></li></ul>
         </section>
       )}
+      <MonthGoals year={y} month={m + 1} />
     </>
   );
 }
@@ -203,7 +217,7 @@ export function Year() {
   const s = useStore();
   const year = param && /^\d{4}$/.test(param) ? Number(param) : yearOf(today);
   const isNow = year === yearOf(today);
-  const goals = s.goals.filter((g) => g.year === year).sort((a, b) => a.order - b.order);
+  const goals = s.settings.hidden?.goals ? [] : s.goals.filter((g) => g.year === year && !g.month).sort((a, b) => a.order - b.order);
   const gone = yearElapsed(year, today);
   const left = diffDays(today, `${year}-12-31`);
   const lanes: [string, Goal[]][] = [
@@ -256,9 +270,9 @@ function YearGoal({ g }: { g: Goal }) {
 /** Every day of the year as a small leaf, darker the more of it was done. */
 function Wall({ year }: { year: number }) {
   const today = useToday();
-  const { items, habits, logs, days: entries } = useStore();
+  const { items, habits, logs, settings, days: entries } = useStore();
   const levels = useMemo(() => {
-    const d = { items, habits, logs } as Parameters<typeof dayScore>[0];
+    const d = { items, habits, logs, settings };
     const map = new Map<ISO, { level: number; done: number; total: number }>();
     for (let m = 0; m < 12; m++) for (const iso of monthDays(year, m)) {
       if (iso > today) break;
@@ -266,7 +280,7 @@ function Wall({ year }: { year: number }) {
       map.set(iso, { done, total, level: !total || !done ? 0 : Math.max(1, Math.ceil((done / total) * 4)) });
     }
     return map;
-  }, [items, habits, logs, year, today]);
+  }, [items, habits, logs, settings, year, today]);
   // What the pointer is over, said above it. Written straight to the page: 365 tiles need not be drawn again for it.
   const tip = useRef<HTMLParagraphElement>(null);
   const tell = (e: PointerEvent) => {

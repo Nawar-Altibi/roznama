@@ -3,11 +3,12 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ISO, Item } from '../types';
 import { addDays, count, DAYS, DAYS_SHORT, dayOf, fmtLength, monthOf, MONTHS, num, startOfWeek, toMinutes, weekDays, weekday } from '../lib/dates';
-import { dayScore, habitDue, inbox, isDone, itemsOn, overdue, weekPool } from '../lib/plan';
+import { dayScore, habitDue, habitsOf, inbox, isDone, itemsOn, overdue, ranked, weekPool } from '../lib/plan';
 import { openSheet, useStore, useUi } from '../store';
 import { useItems } from '../google';
 import { Flick, Row, useHeld, useMedia, useNow, useToday, WIDE } from '../ui';
 import { QuickAdd } from '../quick-add';
+import { byHand, type Group } from '../tasks';
 import { Picture } from './photos';
 
 /* What a day's page is made of, for the desktop's columns and for the phone. */
@@ -38,14 +39,24 @@ export function useDay(iso: ISO) {
   const events = all.filter((i) => i.kind === 'event');
   const late = isToday ? overdue(mine, today, weekStart) : [];
   const pool = iso >= today ? weekPool(mine, startOfWeek(iso, weekStart)).filter((i) => !i.doneOn) : [];
-  const habits = s.habits.filter((h) => habitDue(h, iso)).sort((a, b) => a.order - b.order);
+  const habits = habitsOf(s).filter((h) => habitDue(h, iso)).sort((a, b) => a.order - b.order);
   const waiting = isToday ? inbox(s.items).length : 0;
+
+  /* What has an hour stands by its hour; the rest is in the order it was put in. */
+  const stars = open.filter((i) => i.star);
+  const rest = open.filter((i) => !i.star);
+  const here = (i: Item): Partial<Item> => (all.some((x) => x.id === i.id) ? {} : { date: iso, week: undefined });
+  const groups: Record<string, Group> = {
+    stars: { items: stars.filter(byHand), put: (i) => ({ ...here(i), ...ranked(1) }) },
+    rest: { items: rest.filter(byHand), put: (i) => ({ ...here(i), ...(i.star ? ranked(4) : {}) }) },
+    pool: { items: pool, put: (i) => (i.repeat ? null : { date: undefined, week: startOfWeek(iso, weekStart) }) },
+  };
 
   const headline = closed ? 'خلص اليوم'
     : !open.length && !events.length ? (tasks.length ? 'خلّصت كل المهام' : iso < today ? 'ما كان في شي مكتوب' : 'يومك لسا فاضي')
     : [open.length && count(open.length, 'مهمة وحدة', 'مهمتين', 'مهام'), events.length && count(events.length, 'موعد واحد', 'موعدين', 'مواعيد')].filter(Boolean).join(' و');
   return {
-    iso, today, isToday, closed, entry, all, open, done, events, late, pool, habits, waiting, headline,
+    iso, today, isToday, closed, entry, all, open, done, events, late, pool, habits, waiting, headline, stars, rest, groups,
     tearing: tearing || ripNow, torn: () => setTearing(false),
     pullToday: (i: Item) => s.patch('items', i.id, { date: iso, week: undefined }),
   };

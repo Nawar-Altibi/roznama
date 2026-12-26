@@ -3,6 +3,7 @@ import { useState, type CSSProperties, type FormEvent } from 'react';
 import type { Habit, ISO } from '../types';
 import { addDays, count, DAYS, DAYS_SHORT, dayOf, fmtDay, fmtRange, num, startOfWeek, weekDays, weekday } from '../lib/dates';
 import { bestStreak, habitDue, habitMet, habitRate, streak } from '../lib/plan';
+import { type Grip, Handle, Sorted, Sorter, SortHint, useGrip } from '../sort';
 import { openSheet, undoable, useStore } from '../store';
 import { AreaPick, areaColor, AutoText, DayToggles, Empty, Field, Flick, Head, knock, Pager, Sheet, useArea, useMedia, usePop, useToday, WIDE } from '../ui';
 
@@ -28,7 +29,7 @@ function HabitMark({ habit: h, on, locked, big }: { habit: Habit; on: ISO; locke
 }
 
 /** The whole tile is the button, and it fills up as the habit is done. */
-export function HabitTile({ habit: h, on, locked }: { habit: Habit; on: ISO; locked?: boolean }) {
+function HabitTile({ habit: h, on, locked, grip }: { habit: Habit; on: ISO; locked?: boolean; grip?: Grip }) {
   const logs = useStore((s) => s.logs);
   const log = useStore((s) => s.logHabit);
   const today = useToday();
@@ -38,7 +39,7 @@ export function HabitTile({ habit: h, on, locked }: { habit: Habit; on: ISO; loc
   const run = streak(h, logs, today);
   const [pop, burst, burstEnd] = usePop();
   return (
-    <li className={met ? 'met' : ''} style={{ '--c': areaColor(area) } as CSSProperties}>
+    <li ref={grip?.ref} className={`${met ? 'met' : ''} ${grip?.className ?? ''}`} style={{ '--c': areaColor(area), ...grip?.style } as CSSProperties} {...grip?.on}>
       <button className="fill" disabled={locked} aria-pressed={met} aria-label={`${h.title}: ${num(n)} من ${num(h.times)}`} onClick={() => { knock(); burst(n + 1 === h.times); log(h.id, on, met ? 0 : n + 1); }}>
         <i style={{ transform: `scaleX(${Math.min(1, n / h.times)})` }} />
       </button>
@@ -52,6 +53,18 @@ export function HabitTile({ habit: h, on, locked }: { habit: Habit; on: ISO; loc
     </li>
   );
 }
+
+/** The habits of a day, side by side, in the order they were put in. */
+export function HabitTiles({ habits, ...rest }: { habits: Habit[]; on: ISO; locked?: boolean }) {
+  const arrange = useStore((s) => s.arrange);
+  const of = (id: string) => habits.find((h) => h.id === id);
+  return (
+    <Sorter grid lists={{ habits: habits.map((h) => h.id) }} onDrop={(_, __, ids) => arrange('habits', ids)} lift={(id) => { const h = of(id); return h && <ul className="habit-tiles"><HabitTile habit={h} {...rest} /></ul>; }}>
+      <ul className="habit-tiles"><Sorted list="habits">{(id) => { const h = of(id); return h && <MovingTile key={id} habit={h} {...rest} />; }}</Sorted></ul>
+    </Sorter>
+  );
+}
+const MovingTile = (props: { habit: Habit; on: ISO; locked?: boolean }) => <HabitTile {...props} grip={useGrip(props.habit.id)} />;
 
 export function NewHabit({ placeholder = 'عادة جديدة…' }: { placeholder?: string }) {
   const add = useStore((s) => s.add);
@@ -73,13 +86,16 @@ export function NewHabit({ placeholder = 'عادة جديدة…' }: { placehold
 export function Habits() {
   const today = useToday();
   const wide = useMedia(WIDE);
-  const { habits, settings } = useStore();
+  const { habits, settings, arrange } = useStore();
   const [at, setAt] = useState(today);
   const week = weekDays(at, settings.weekStart);
   const live = habits.filter((h) => !h.archived).sort((a, b) => a.order - b.order);
   const old = habits.filter((h) => h.archived);
   const isNow = week.includes(today);
   const move = (n: 1 | -1) => setAt(addDays(at, n * 7));
+  const of = (id: string) => live.find((h) => h.id === id);
+  const lists = { habits: live.map((h) => h.id) };
+  const drop = (_: string, __: string, ids: string[]) => arrange('habits', ids);
   return (
     <div className="narrow">
       <Head title="العادات" sub={isNow ? undefined : fmtRange(week[0], week[6])}>
@@ -91,11 +107,14 @@ export function Habits() {
           <Flick className="days habit-days fillet" onMove={move}>
             <div className="days-in" aria-hidden>{week.map((d) => <span key={d} className={d === today ? 'now' : ''}><span>{DAYS_SHORT[weekday(d)]}</span><b>{num(dayOf(d))}</b></span>)}</div>
           </Flick>
-          <ul className="habit-cards">{live.map((h) => <HabitCard key={h.id} h={h} week={week} />)}</ul>
+          <Sorter lists={lists} onDrop={drop} lift={(id) => { const h = of(id); return h && <ul className="habit-cards"><HabitCard h={h} week={week} /></ul>; }}>
+            <ul className="habit-cards"><Sorted list="habits">{(id) => { const h = of(id); return h && <MovingCard key={id} h={h} week={week} />; }}</Sorted></ul>
+          </Sorter>
+          {live.length > 1 && <SortHint what="أي عادة" />}
         </>
       )}
       {wide && live.length > 0 && (
-        <div className="matrix-wrap">
+        <Sorter lists={lists} onDrop={drop} lift={(id) => <div className="held">{of(id)?.title}</div>}><div className="matrix-wrap">
           <table className="matrix">
             <thead>
               <tr>
@@ -105,9 +124,9 @@ export function Habits() {
                 <th scope="col">ورا بعض</th>
               </tr>
             </thead>
-            <tbody>{live.map((h) => <HabitRow key={h.id} h={h} week={week} />)}</tbody>
+            <tbody><Sorted list="habits">{(id) => { const h = of(id); return h && <HabitRow key={id} h={h} week={week} />; }}</Sorted></tbody>
           </table>
-        </div>
+        </div></Sorter>
       )}
       {!live.length && <Empty title="ما في عادات لسا.">ابدأ بوحدة صغيرة بتقدر تعملها كل يوم، متل «١٠ صفحات قراءة».</Empty>}
       {!wide && <NewHabit />}
@@ -131,9 +150,10 @@ function HabitRow({ h, week }: { h: Habit; week: ISO[] }) {
   const logs = useStore((s) => s.logs);
   const today = useToday();
   const run = streak(h, logs, today);
+  const grip = useGrip(h.id);
   return (
-    <tr style={{ '--c': areaColor(area) } as CSSProperties}>
-      <th scope="row"><button className="row-body" onClick={() => openSheet({ type: 'habit', id: h.id })}><span className="row-title">{h.title}</span>{area && <span className="row-meta"><span className="tag">{area.name}</span></span>}</button></th>
+    <tr ref={grip.ref} className={grip.className} style={{ '--c': areaColor(area), ...grip.style } as CSSProperties} {...grip.on}>
+      <th scope="row"><Handle grip={grip} label={h.title} /><button className="row-body" onClick={() => openSheet({ type: 'habit', id: h.id })}><span className="row-title">{h.title}</span>{area && <span className="row-meta"><span className="tag">{area.name}</span></span>}</button></th>
       {week.map((d) => <td key={d} className={d === today ? 'now' : ''}><Mark h={h} d={d} /></td>)}
       <td><MonthStrip h={h} />{pct(habitRate(h, logs, addDays(today, -29), today))}</td>
       <td>{run > 0 ? <span className="run"><Flame aria-hidden />{num(run)}</span> : <span className="muted">–</span>}</td>
@@ -149,13 +169,14 @@ function MonthStrip({ h }: { h: Habit }) {
 }
 
 /** A habit's week on a phone: seven marks under the seven days in the bar. */
-function HabitCard({ h, week }: { h: Habit; week: ISO[] }) {
+const MovingCard = (props: { h: Habit; week: ISO[] }) => <HabitCard {...props} grip={useGrip(props.h.id)} />;
+function HabitCard({ h, week, grip }: { h: Habit; week: ISO[]; grip?: Grip }) {
   const area = useArea(h);
   const logs = useStore((s) => s.logs);
   const today = useToday();
   const run = streak(h, logs, today);
   return (
-    <li style={{ '--c': areaColor(area) } as CSSProperties}>
+    <li ref={grip?.ref} className={grip?.className} style={{ '--c': areaColor(area), ...grip?.style } as CSSProperties} {...grip?.on}>
       <button className="row-body" onClick={() => openSheet({ type: 'habit', id: h.id })}>
         <span className="row-title">{h.title}</span>
         <span className="row-meta">{area && <span className="tag">{area.name}</span>}{h.times > 1 && <span>{num(h.times)} {h.unit ?? 'مرات'} باليوم</span>}</span>
@@ -220,7 +241,7 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
         <input className="input" type="time" value={h.at ?? ''} onChange={(e) => set({ at: e.target.value || undefined })} />
       </Field>
       {h.at && !reminding && <p className="muted">التذكيرات مطفية على هالجهاز. شغّلها من الإعدادات.</p>}
-      <Field label="المجال" group><AreaPick value={h.areaId} onChange={(areaId) => set({ areaId })} /></Field>
+      <Field label="الجانب من حياتك" group><AreaPick value={h.areaId} onChange={(areaId) => set({ areaId })} /></Field>
     </Sheet>
   );
 }

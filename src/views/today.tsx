@@ -9,9 +9,12 @@ import { useItems } from '../google';
 import { Empty, Flick, Pager, Row, Top, useColor, useMedia, useNow, useToday, WIDE } from '../ui';
 import { Hung, Pad } from '../leaf';
 import { QuickAdd } from '../quick-add';
+import { ReadingNow } from './books';
+import { ListeningNow } from './podcasts';
 import { CountStrip } from './countdowns';
 import { Closed, Days, Look, minutesOf, NextUp, Pull, useDay, useGoDay, type Day } from './day';
-import { HabitTile } from './habits';
+import { byHand, RankSort, TaskList, TaskSorter } from '../tasks';
+import { HabitTiles } from './habits';
 import { PhoneToday } from './today-phone';
 
 export function Today() {
@@ -23,11 +26,11 @@ export function Today() {
 }
 
 function WideToday(day: Day) {
-  const { iso, today, isToday, closed, entry, all, open, done, late, pool, habits, waiting, headline, tearing, torn, pullToday } = day;
+  const { iso, today, isToday, closed, entry, all, open, done, late, pool, habits, waiting, headline, stars, rest, groups, tearing, torn, pullToday } = day;
   const to = useGoDay();
   const logs = useStore((s) => s.logs);
-  const stars = open.filter((i) => i.star);
-  const rest = open.filter((i) => !i.star);
+  const hidden = useStore((s) => s.settings.hidden);
+  const byHour = (list: Item[]) => list.filter((i) => !byHand(i)).map((i) => <Row key={i.id} item={i} on={iso} />);
   const close = () => openSheet({ type: 'close-day', on: iso });
   const move = (n: 1 | -1) => to(addDays(iso, n));
   return (
@@ -49,18 +52,18 @@ function WideToday(day: Day) {
       </Top>
 
       <div className="today">
-        <aside className="today-side">{isToday && <CountStrip />}</aside>
+        <aside className="today-side">{isToday && !hidden?.countdowns && <CountStrip />}</aside>
 
         <section className="today-main">
           {closed ? <Closed iso={iso} /> : (
-            <>
+            <TaskSorter groups={groups} on={iso}>
               {iso >= today && <QuickAdd defaults={{ date: iso }} placeholder="ضيف مهمة لهاليوم…" />}
               {!all.length && !late.length && !pool.length && iso >= today && (
                 <Empty title={isToday ? 'شو أهم شي بدك تخلصه اليوم؟' : 'ما في شي لهاليوم لسا.'}>
                   اكتبه فوق. وإذا إله وقت اكتبه معه: «رياضة الساعة ٧ الصبح».
                 </Empty>
               )}
-              {stars.length > 0 && <section className="group big"><h2>أهم شي</h2><ul className="card">{stars.map((i) => <Row key={i.id} item={i} on={iso} />)}</ul></section>}
+              {stars.length > 0 && <section className="group big"><h2>أهم شي</h2><TaskList list="stars" on={iso} before={byHour(stars)} /></section>}
               {late.length > 0 && (
                 <section className="group late-group">
                   <h2>باقي من قبل <span>{num(late.length)}</span>
@@ -69,11 +72,11 @@ function WideToday(day: Day) {
                   <ul className="card">{late.map((i) => <Row key={i.id} item={i} on={today} showDate><Pull onClick={() => pullToday(i)} /></Row>)}</ul>
                 </section>
               )}
-              {rest.length > 0 && <section className="group">{(stars.length > 0 || late.length > 0) && <h2>{stars.length ? 'باقي المهام' : 'المهام'}</h2>}<ul className="card">{rest.map((i) => <Row key={i.id} item={i} on={iso} />)}</ul></section>}
+              {rest.length > 0 && <section className="group"><h2>{stars.length ? 'باقي المهام' : 'المهام'}<RankSort items={groups.rest.items} /></h2><TaskList list="rest" on={iso} before={byHour(rest)} /></section>}
               {pool.length > 0 && (
                 <section className="group">
                   <h2>إذا ضل وقت <span>من مهام الأسبوع</span></h2>
-                  <ul className="card">{pool.map((i) => <Row key={i.id} item={i} on={iso}><Pull onClick={() => pullToday(i)} label={isToday ? 'لليوم' : 'لهاليوم'} /></Row>)}</ul>
+                  <TaskList list="pool" on={iso} tools={(i) => <Pull onClick={() => pullToday(i)} label={isToday ? 'لليوم' : 'لهاليوم'} />} />
                 </section>
               )}
               {done.length > 0 && (
@@ -84,7 +87,7 @@ function WideToday(day: Day) {
               )}
               {waiting > 0 && <p className="muted inbox-note">عندك {count(waiting, 'مهمة وحدة', 'مهمتين', 'مهام')} بلا موعد. <Link to="/tasks">رتّبهم</Link></p>}
               {!isToday && entry?.closed && <Look iso={iso} />}
-            </>
+            </TaskSorter>
           )}
         </section>
 
@@ -92,9 +95,11 @@ function WideToday(day: Day) {
           {habits.length > 0 && !closed && (
             <section className="group">
               <h2>العادات <span>{num(habits.filter((h) => habitMet(h, logs, iso)).length)} من {num(habits.length)}</span></h2>
-              <ul className="habit-tiles">{habits.map((h) => <HabitTile key={h.id} habit={h} on={iso} locked={iso > today} />)}</ul>
+              <HabitTiles habits={habits} on={iso} locked={iso > today} />
             </section>
           )}
+          {isToday && !closed && !hidden?.books && <ReadingNow />}
+          {isToday && !closed && !hidden?.podcasts && <ListeningNow />}
           <section className="group">
             <h2>{closed ? 'مواعيد بكرا' : 'المواعيد'}</h2>
             <Timeline iso={closed ? addDays(iso, 1) : iso} isToday={isToday && !closed} />

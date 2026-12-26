@@ -14,7 +14,10 @@ export interface Item {
   week?: ISO;
   time?: string;
   minutes?: number;
+  /** High priority: what matters most that day. */
   star?: boolean;
+  /** The two lower priorities. Read both through rankOf() in lib/plan.ts. */
+  priority?: 2 | 3;
   projectId?: string;
   goalId?: string;
   areaId?: string;
@@ -78,8 +81,11 @@ export interface Goal {
   year: number;
   /** The quarter you aim to finish in; empty means the whole year. */
   quarter?: 1 | 2 | 3 | 4;
-  /** number: you count it. steps: a checklist. habit: a habit counts it for you. */
-  measure: 'number' | 'steps' | 'habit';
+  /** A goal for one month of that year, 1 to 12. */
+  month?: number;
+  /** tick: done or not. number: you count it. steps: a checklist. habit: a habit counts it for you. */
+  measure: 'tick' | 'number' | 'steps' | 'habit';
+  done?: boolean;
   target?: number;
   current?: number;
   unit?: string;
@@ -109,6 +115,9 @@ export interface Area {
   name: string;
   /** Index into the area palette (--a0 … --a5). */
   color: number;
+  /** Things to do about this side of life, or not to forget. */
+  steps?: Step[];
+  notes?: string;
 }
 
 export interface DayEntry {
@@ -129,12 +138,140 @@ export interface Settings {
   theme: 'auto' | 'light' | 'dark';
   digits: 'arab' | 'latn';
   weekStart: 6 | 0 | 1;
+  /** How the tasks page is laid out. Missing: by time. */
+  tasksBy?: 'rank';
   /** Reminders on this device. */
   remind: boolean;
   /** Minutes before an appointment. */
   lead: number;
   /** When to hear what the day holds, HH:MM; empty for never. */
   morning: string;
+  /** Sections this person does not use: out of the menus and out of today's page. What is in them stays. */
+  hidden?: Partial<Record<SectionKey, true>>;
+}
+
+/** All but today, which is always there. src/sections.ts says what each one is. */
+export type SectionKey = 'week' | 'month' | 'year' | 'countdowns' | 'tasks' | 'projects' | 'goals' | 'areas' | 'habits' | 'books' | 'podcasts' | 'notes';
+
+/** Something written down to come back to. Kept apart from the planner: src/notes.ts. */
+export interface Note {
+  id: string;
+  title?: string;
+  text: string;
+  /** A checklist under the words. */
+  steps?: Step[];
+  photos?: Photo[];
+  /** Its own colour, an index into the areas' palette. Missing: the colour of its group. */
+  color?: number;
+  groupId?: string;
+  /** Stays on top. */
+  pin?: boolean;
+  /** When it was last written in, in ms. */
+  edited: number;
+  /** The day it was thrown away. It can be taken back for a month. */
+  gone?: ISO;
+  order: number;
+}
+
+export interface NoteGroup {
+  id: string;
+  name: string;
+  /** Index into the same palette as the areas. */
+  color: number;
+  order: number;
+}
+
+export interface Notes {
+  notes: Note[];
+  groups: NoteGroup[];
+}
+
+/** A line worth keeping from a book. */
+export interface Line {
+  id: string;
+  text: string;
+  page?: number;
+}
+
+/** A book being read, waiting its turn, finished, or put aside. Kept apart from the planner: src/books.ts. */
+export interface Book {
+  id: string;
+  title: string;
+  author?: string;
+  pages?: number;
+  cover?: Photo;
+  /** Its spine on the shelf, and its cover when it has no picture: an index into the areas' palette. */
+  color: number;
+  state: 'now' | 'next' | 'done' | 'left';
+  /** The page it was already on when it was added. */
+  begin?: number;
+  /** The page reached by the end of each day it was read. */
+  log: Record<ISO, number>;
+  finished?: ISO;
+  /** 1 to 5. */
+  stars?: number;
+  thoughts?: string;
+  lines?: Line[];
+  photos?: Photo[];
+  /** The day it was thrown away. It can be taken back for a month. */
+  gone?: ISO;
+  order: number;
+}
+
+export interface Books {
+  books: Book[];
+  /** How many books each year is meant to have. */
+  aims: Record<string, number>;
+}
+
+/** A podcast. One from a catalogue carries its number there in its id, so two devices that add it add the same one. */
+export interface Show {
+  id: string;
+  title: string;
+  by?: string;
+  cover?: Photo;
+  /** Where its picture can be had, until it is here. */
+  art?: string;
+  /** Its cassette when it has no picture: an index into the areas' palette. */
+  color: number;
+  /** Its new episodes are not told of. */
+  quiet?: boolean;
+  /** The day it was thrown away, and its episodes with it. */
+  gone?: ISO;
+  order: number;
+}
+
+/** Something said in an episode, and the minute it is at. */
+export interface Moment {
+  id: string;
+  text: string;
+  at?: number;
+}
+
+/** An episode heard, being heard, or waiting its turn. Kept apart from the planner: src/podcasts.ts. */
+export interface Episode {
+  id: string;
+  title: string;
+  showId?: string;
+  /** How long it is. */
+  minutes?: number;
+  state: 'now' | 'next' | 'done';
+  /** The minute reached by the end of each day it was listened to. */
+  log: Record<ISO, number>;
+  /** The day it was finished. Missing in a finished one: some time ago. */
+  heard?: ISO;
+  link?: string;
+  /** 1 to 5. */
+  stars?: number;
+  thoughts?: string;
+  lines?: Moment[];
+  gone?: ISO;
+  order: number;
+}
+
+export interface Podcasts {
+  shows: Show[];
+  episodes: Episode[];
 }
 
 export interface Data {

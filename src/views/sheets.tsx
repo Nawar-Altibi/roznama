@@ -1,15 +1,18 @@
-import { CalendarCheck, Hourglass, Star, Trash2 } from 'lucide-react';
+import { CalendarCheck, Hourglass, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ISO, Item, Repeat } from '../types';
 import { addDays, count, fmtFull, fmtLength, fmtRange, num, startOfWeek, weekday, weekDays } from '../lib/dates';
-import { dayScore, habitDue, habitMet, isDone, itemsOn, occursOn, stepDone, toggleStep } from '../lib/plan';
+import { dayScore, goalSpan, habitDue, habitMet, habitsOf, isDone, itemsOn, occursOn, stepDone, toggleStep } from '../lib/plan';
 import { openSheet, undoable, useStore, useUi } from '../store';
-import { AreaPick, areaColor, AutoText, Choice, DayToggles, Field, Sheet, StepList, useArea, useToday, WhenPick } from '../ui';
+import { AreaPick, areaColor, AutoText, Choice, DayToggles, Field, RankPick, Sheet, StepList, useArea, useToday, WhenPick } from '../ui';
 import { repeatText } from '../quick-add';
 import { useItems } from '../google';
 import { EventSheet } from './google';
-import { GoalSheet } from './plan';
+import { goalName, GoalSheet } from './plan';
 import { HabitSheet } from './habits';
+import { AimSheet, DoneSheet, NewBookSheet } from './books';
+import { NewEpisodeSheet } from './podcasts';
+import { GroupSheet } from './notes';
 import { Photos } from './photos';
 import { AlertPick } from './reminders';
 import { MOODS } from './day';
@@ -23,6 +26,11 @@ export function Sheets() {
     case 'goal': return <GoalSheet key={s.id} id={s.id} onClose={close} />;
     case 'habit': return <HabitSheet key={s.id} id={s.id} onClose={close} />;
     case 'close-day': return <CloseDay on={s.on} onClose={close} />;
+    case 'note-group': return <GroupSheet key={s.id} id={s.id} onClose={close} />;
+    case 'new-book': return <NewBookSheet state={s.state} onClose={close} />;
+    case 'book-done': return <DoneSheet key={s.id} id={s.id} onClose={close} />;
+    case 'new-episode': return <NewEpisodeSheet {...s} onClose={close} />;
+    case 'reading-aim': return <AimSheet onClose={close} />;
     case 'review': return <Review key={s.week} week={s.week} onClose={close} />;
     default: return null;
   }
@@ -44,6 +52,7 @@ function ItemSheet({ id, on, onClose }: { id: string; on?: ISO; onClose: () => v
   const set = (c: Partial<Item>) => s.patch('items', id, c);
   const day = on ?? item.date ?? today;
   const isEvent = item.kind === 'event';
+  const { hidden } = s.settings;
   const mode = item.repeat?.every ?? 'none';
   const setRepeat = (every: Repeat['every'] | 'none') => {
     if (every === 'none') { set({ repeat: undefined, doneDays: undefined, skip: undefined }); return; }
@@ -62,9 +71,14 @@ function ItemSheet({ id, on, onClose }: { id: string; on?: ISO; onClose: () => v
       <AutoText className="title" value={item.title} required onSave={(title) => set({ title })} aria-label="العنوان" />
       <div className="chips">
         <Choice label="النوع" value={item.kind} options={[['task', 'مهمة'], ['event', 'موعد']]} onChange={(kind) => set(kind === 'event' ? { kind, date: item.date ?? today, week: undefined, doneOn: undefined } : { kind })} />
-        {!isEvent && <button className="chip star-chip" aria-pressed={!!item.star} onClick={() => set({ star: !item.star || undefined })}><Star aria-hidden />أهم شي</button>}
         {item.date && <button className="chip" aria-pressed={!!item.countdown} onClick={() => set({ countdown: !item.countdown || undefined })}><Hourglass aria-hidden />عدّ تنازلي</button>}
       </div>
+      {!isEvent && (
+        <Field label="الأولوية" group>
+          <RankPick item={item} onChange={set} />
+          {item.star && <p className="muted">بتطلع أول اليوم، تحت «أهم شي».</p>}
+        </Field>
+      )}
       {(!isEvent || !!item.steps?.length) && (
         <Field label="مهام فرعية" group>
           <StepList
@@ -97,18 +111,18 @@ function ItemSheet({ id, on, onClose }: { id: string; on?: ISO; onClose: () => v
         {item.repeat && <p className="muted">{repeatText(item.repeat)}</p>}
       </Field>
       <div className="fields">
-        <Field label="المشروع">
+        {(!hidden?.projects || item.projectId) && <Field label="المشروع">
           <select className="input" value={item.projectId ?? ''} onChange={(e) => set({ projectId: e.target.value || undefined })}>
             <option value="">بلا مشروع</option>{s.projects.filter((p) => p.status !== 'done' || p.id === item.projectId).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
           </select>
-        </Field>
-        <Field label="الهدف">
+        </Field>}
+        {(!hidden?.goals || item.goalId) && <Field label="الهدف">
           <select className="input" value={item.goalId ?? ''} onChange={(e) => set({ goalId: e.target.value || undefined })}>
-            <option value="">بلا هدف</option>{s.goals.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
+            <option value="">بلا هدف</option>{s.goals.filter((g) => goalSpan(g)[1] >= today || g.id === item.goalId).map((g) => <option key={g.id} value={g.id}>{goalName(g)}</option>)}
           </select>
-        </Field>
+        </Field>}
       </div>
-      <Field label="المجال" group><AreaPick value={item.areaId ?? area?.id} onChange={(areaId) => set({ areaId })} /></Field>
+      <Field label="الجانب من حياتك" group><AreaPick value={item.areaId ?? area?.id} onChange={(areaId) => set({ areaId })} /></Field>
       <Field label="ملاحظات"><AutoText className="notes" value={item.notes ?? ''} placeholder="تفاصيل، رابط، عنوان…" onSave={(notes) => set({ notes: notes || undefined })} /></Field>
       <Field label="صور" group><Photos value={item.photos} onChange={(photos) => set({ photos })} /></Field>
     </Sheet>
@@ -161,7 +175,7 @@ function CloseDay({ on, onClose }: { on: ISO; onClose: () => void }) {
   const { weekStart } = s.settings;
   const entry = s.days[on];
   const left = itemsOn(s.items, on).filter((i) => i.kind === 'task' && !i.repeat && !i.doneOn);
-  const missed = s.habits.filter((h) => habitDue(h, on) && !habitMet(h, s.logs, on));
+  const missed = habitsOf(s).filter((h) => habitDue(h, on) && !habitMet(h, s.logs, on));
   const { done, total } = dayScore(s, on);
   const tomorrow = addDays(on, 1);
   const lastDay = startOfWeek(tomorrow, weekStart) === tomorrow;
@@ -199,7 +213,7 @@ function Review({ week, onClose }: { week: ISO; onClose: () => void }) {
   const past = days.filter((d) => d <= today);
   const tasks = past.flatMap((d) => itemsOn(s.items, d).filter((i) => i.kind === 'task').map((i) => ({ i, d })));
   const doneTasks = tasks.filter(({ i, d }) => isDone(i, d)).length;
-  const due = past.flatMap((d) => s.habits.filter((h) => habitDue(h, d)).map((h) => habitMet(h, s.logs, d)));
+  const due = past.flatMap((d) => habitsOf(s).filter((h) => habitDue(h, d)).map((h) => habitMet(h, s.logs, d)));
   const best = past.map((d) => ({ d, ...dayScore(s, d) })).filter((x) => x.done > 0).sort((a, b) => b.done / b.total - a.done / a.total || b.done - a.done)[0];
   const left = s.items.filter((i) => i.kind === 'task' && !i.repeat && !i.doneOn && (i.week === week || (i.date && i.date >= week && i.date < next && i.date <= today)));
   const [start] = useState(() => (addDays(today, 1) < next && today >= week ? addDays(today, 1) : today > next ? addDays(today, 1) : next));
@@ -208,7 +222,7 @@ function Review({ week, onClose }: { week: ISO; onClose: () => void }) {
     <Sheet title={`مراجعة أسبوع ${fmtRange(days[0], days[6])}`} onClose={onClose} footer={(close) => <button className="btn wide" onClick={() => close(() => s.setPeriod(key, { reviewed: true }))}>خلصت المراجعة</button>}>
       <dl className="facts">
         <div><dt>المهام</dt><dd>{num(doneTasks)} من {num(tasks.length)}</dd></div>
-        <div><dt>العادات</dt><dd>{due.length ? `${num(Math.round((due.filter(Boolean).length / due.length) * 100))}٪` : '–'}</dd></div>
+        {!s.settings.hidden?.habits && <div><dt>العادات</dt><dd>{due.length ? `${num(Math.round((due.filter(Boolean).length / due.length) * 100))}٪` : '–'}</dd></div>}
         <div><dt>أحسن يوم</dt><dd>{best ? fmtFull(best.d).split(' ')[0] : '–'}</dd></div>
       </dl>
       {s.periods[key]?.focus && <Field label="كان تركيزك" group><p className="lead">{s.periods[key].focus}</p></Field>}

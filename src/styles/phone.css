@@ -3,7 +3,8 @@
 @media (max-width: 999.98px) {
   :root { --gut: max(16px, 50vw - 340px); --top: env(safe-area-inset-top, 0px); --foot: env(safe-area-inset-bottom, 0px); overscroll-behavior-y: none; }
   :root:has(dialog[open]) { overflow: hidden; }
-  .shell { display: block; }
+  body { min-height: 100dvh; touch-action: pan-y pinch-zoom; } /* sideways is for turning to the next screen: src/swipe.ts */
+  .shell { display: block; overflow-x: clip; }
   .page { max-width: none; padding: 0 var(--gut) calc(112px + var(--foot)); }
   h1, .auto.page-title { font-size: 1.7rem; }
 
@@ -12,6 +13,7 @@
   .top, .days, .parts { position: relative; padding-inline: var(--gut); background: var(--rail); }
   .top { display: grid; gap: 4px; padding-bottom: 12px; }
   .page:first-child .top { padding-top: calc(10px + var(--top)); }
+  .top, .days { box-shadow: -100vw 0 var(--rail), 100vw 0 var(--rail); } /* goes on past the edges, for when the page follows the finger */
   .top-line { display: flex; align-items: center; gap: 2px; min-height: 52px; }
   .top-line > div:not([class]), .top-line > h1, .top-line > .auto { flex: 1; min-width: 0; }
   .top-line > :last-child:is(.icon-btn, .pager) { margin-inline-end: -10px; }
@@ -40,13 +42,17 @@
   .parts nav > i, .dock nav > i { position: absolute; inset-block: 3px; inset-inline-start: 3px; width: calc((100% - 6px) / var(--of)); border-radius: 12px; background: var(--rail-ink); transform: translateX(calc(var(--at) * -100%)); transition: transform 340ms var(--out); }
   .parts a { position: relative; display: grid; place-items: center; min-height: 40px; border-radius: 12px; font-size: var(--t-sm); text-decoration: none; color: var(--rail-soft); transition: color 200ms; }
   .parts a.active { color: #00343d; font-weight: 580; }
+  /* one part alone is the name of the page, not a choice */
+  .parts nav[data-one] { background: none; padding: 0; }
+  .parts nav[data-one] > i { display: none; }
+  .parts nav[data-one] a { place-items: center start; font: 400 1.5rem / 1.4 var(--f-big); color: var(--rail-ink); }
   .parts .icon-btn { margin-inline-end: -10px; }
 
   /* ---------- the dock ---------- */
   .dock { position: fixed; inset: auto 0 0; z-index: 5; display: flex; justify-content: center; gap: 10px; padding: 26px var(--gut) calc(12px + var(--foot)); pointer-events: none; background: linear-gradient(to top, var(--ground) 38%, #0000); transition: opacity 160ms, transform 220ms var(--out); }
   .dock > * { pointer-events: auto; box-shadow: 0 8px 22px var(--shade); }
   [data-theme='dark'] .dock nav { box-shadow: 0 0 0 1px var(--rail-line), 0 8px 22px var(--shade); }
-  .dock nav { position: relative; flex: 1; max-width: 430px; display: grid; grid-template-columns: repeat(4, 1fr); padding: 5px; border-radius: 24px; background: var(--rail); color: var(--rail-soft); }
+  .dock nav { position: relative; flex: 1; max-width: 430px; display: grid; grid-template-columns: repeat(var(--of), 1fr); padding: 5px; border-radius: 24px; background: var(--rail); color: var(--rail-soft); }
   .dock nav > i { inset-block: 5px; inset-inline-start: 5px; width: calc((100% - 10px) / var(--of)); border-radius: 19px; background: var(--lift); }
   .dock nav[data-none] > i { opacity: 0; }
   .dock a { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 54px; border-radius: 19px; font-size: 0.7rem; text-decoration: none; transition: color 200ms, transform 140ms var(--out); }
@@ -57,16 +63,16 @@
   .dock button:active { transform: scale(0.94); }
   .dock button svg { width: 27px; height: 27px; stroke-width: 2.2; }
   /* writing in the page needs the room */
-  :root:has(.page :is(input, textarea):not([type='file']):focus) .dock { opacity: 0; transform: translateY(24px); pointer-events: none; }
-  :root:has(.page :is(input, textarea):not([type='file']):focus) .dock > * { pointer-events: none; }
+  :root:has(.page :is(input, textarea):not([type='file'], [type='range']):focus) .dock { opacity: 0; transform: translateY(24px); pointer-events: none; }
+  :root:has(.page :is(input, textarea):not([type='file'], [type='range']):focus) .dock > * { pointer-events: none; }
 
   /* ---------- cards ---------- */
-  .page > :not(.top, .days, .narrow, .settings), .page > :is(.narrow, .settings) > :not(.top, .days) { animation: arrive 300ms var(--out); }
+  .page:not([data-swiped]) > :not(.top, .days, .narrow, .settings), .page:not([data-swiped]) > :is(.narrow, .settings) > :not(.top, .days) { animation: arrive 300ms var(--out); }
   .group { margin-top: 24px; }
   .group > h2, .lanes h2, .pool h2 { margin: 0 4px 9px; font-size: 1.16rem; }
   .row-body { padding-block: 10px; }
   .row-del { width: 44px; color: color-mix(in oklab, var(--soft) 76%, var(--paper)); }
-  .row .star { margin-inline: 2px; }
+  .row .rank { margin-inline: 2px; }
   .row-steps { padding-inline-start: 46px; }
 
   .slide-row { position: relative; overflow: clip; touch-action: pan-y; transition: background-color 160ms, color 160ms; }
@@ -100,7 +106,6 @@
   .late-group > .btn { margin-top: 10px; }
   .inbox-note { margin: 22px 4px 0; }
   .empty { padding: 30px 4px; }
-  .empty .btn { margin-top: 10px; }
 
   /* ---------- today ---------- */
   .hero { padding-bottom: 6px; isolation: isolate; }
@@ -225,9 +230,39 @@
   .project-page { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .goal { padding-inline: 16px 14px; border-color: var(--hair); }
   .goal:last-child { border: 0; }
+  .goal.is-tick { padding-inline-start: 4px; }
   .goal .icon-btn { border-radius: 14px; }
   .area-head { gap: 9px; }
 
+  .top .groups { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(var(--gut) * -1); padding: 2px var(--gut) 4px; scrollbar-width: none; scroll-padding-inline: var(--gut); }
+  .top .groups > * { flex: none; min-height: 42px; }
+  .slips { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
+  .note-box { min-height: 52dvh; padding: 16px 18px; }
+  .to-notes { margin-inline-start: -4px; }
+  .top:has(> :is(.niche, .radio-line)) { padding-bottom: 6px; }
+  /* the tab above has just said it */
+  :is(.wall-books, .wall-podcasts) .top-line, .top-line[data-said]:not(:has(p, > :nth-child(2))), .top-line[data-said] h1 { position: absolute; clip-path: inset(50%); }
+  /* the cover beside the name, and what is written across the whole card */
+  .reading:not(.brief) .reading-one { grid-template-columns: 76px minmax(0, 1fr); gap: 10px 14px; padding: 14px 16px; }
+  .reading:not(.brief) .reading-one > a { grid-row: 1 / span 2; }
+  .reading:not(.brief) .reading-one :is(.reach, div:has(> .reach)), .book-head > div:nth-child(2), .book-head .reach { display: contents; }
+  .reading:not(.brief) .reading-one :is(div > a, .bar) { grid-column: 2; }
+  .reading-one .bar { align-self: end; margin-bottom: 6px; }
+  .reading:not(.brief) .reach > :is(form, p), .book-head .reach > *, .book-head > div > .muted { grid-column: 1 / -1; }
+  .reach form { flex-wrap: nowrap; }
+  .reach .input { width: 66px; }
+  .book-head { grid-template-columns: 104px minmax(0, 1fr); gap: 14px 16px; }
+  .book-head > .cover-pick { grid-row: 1 / span 2; margin-bottom: 8px; }
+  .book-head .choice { display: grid; grid-template-columns: repeat(2, 1fr); grid-column: 2; justify-self: stretch; }
+  .book-head .choice button { padding: 0 6px; min-height: 42px; text-align: center; }
+  .book-head .book-stars { grid-column: 2; align-self: end; justify-self: start; }
+  .book-head .book-stars button { width: 38px; height: 44px; }
+  .book-head .book-stars svg { width: 25px; height: 25px; }
+  .book .project-page { gap: 24px; }
+  .book aside { padding: 18px; border-radius: 22px; background: var(--paper); box-shadow: 0 1px 2px var(--shade); }
+  .book aside .input { background-color: var(--ground); }
+
+  .habit-days { top: calc(56px + var(--top)); z-index: 3; } /* under the two parts, which stay */
   .habit-days .days-in { padding-inline: 8px; margin: 0; }
   .habit-days .days-in > * { padding-block: 2px 6px; }
   .habit-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
@@ -252,7 +287,7 @@
   .composer { position: fixed; inset: auto 0 var(--kb, 0px); width: min(620px, 100vw); margin: 0 auto; border-radius: 28px 28px 0 0; background: var(--sheet); transition: transform 300ms var(--drawer); }
   .composer form { display: grid; gap: 8px; padding: 14px 0 calc(14px + var(--foot)); }
   .composer-line { display: flex; align-items: center; gap: 10px; padding-inline: 20px 12px; }
-  .composer-line input { flex: 1; height: 50px; font-size: 1.2rem; font-weight: 480; outline: none; }
+  .composer-line input { flex: 1; --tall: 50px; font-size: 1.2rem; font-weight: 480; outline: none; }
   .send { flex: none; width: 48px; height: 48px; border-radius: 17px; display: grid; place-items: center; background: var(--bright); color: var(--bright-ink); transition: transform 140ms var(--out), background-color 160ms, color 160ms; }
   .send svg { width: 23px; height: 23px; stroke-width: 2.4; }
   .send:active { transform: scale(0.94); }
@@ -287,8 +322,8 @@
   .sheet footer .btn { min-height: 48px; border-radius: 15px; }
 
   .toast { inset: auto var(--gut) calc(96px + var(--foot)); margin-inline: auto; width: fit-content; max-width: min(440px, 100vw - 32px); border-radius: 18px; }
-  :root:has(.composer[open]) .toast { inset: calc(14px + var(--top)) var(--gut) auto; background: var(--bright); color: var(--bright-ink); }
-  :root:has(.composer[open]) .toast button { color: inherit; }
+  :root:has(.composer[open], dialog[open] .done-book) .toast { inset: calc(14px + var(--top)) var(--gut) auto; background: var(--bright); color: var(--bright-ink); }
+  :root:has(.composer[open], dialog[open] .done-book) .toast button { color: inherit; }
 
   /* ---------- setup ---------- */
   .setup { padding: 0; }
@@ -297,6 +332,15 @@
   .setup-stack { flex: 1; background: var(--sheet); }
   .setup-leaf { padding: 26px 20px 30px; }
   .setup-foot { padding-inline: 20px; border-radius: 0; }
+}
+@media (max-width: 350px) {
+  .dock a { font-size: 0.62rem; }
+  :is(.reach, .scrub) form { flex-wrap: wrap; }
+  :is(.episode-state, .sheet) .choice button { padding: 0 9px; font-size: 0.8rem; }
+  .dial small { font-size: 0.54rem; }
+  .book-head { grid-template-columns: 84px minmax(0, 1fr); gap: 14px 12px; }
+  .book-head .choice button { font-size: 0.8rem; padding: 0 2px; }
+  .book-head .book-stars { grid-column: 1 / -1; }
 }
 @media (max-width: 560px) {
   /* the three triage buttons go under the title instead of squeezing it */

@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { loadCloud } from './account';
 import { box } from './lib/box';
 import { photoIds } from './lib/plan';
+import { books } from './books';
+import { notes } from './notes';
+import { podcasts } from './podcasts';
 import { toast, useStore } from './store';
 import type { Photo } from './types';
 
@@ -101,10 +104,19 @@ export function usePhoto(id: string): { url: string | null; lost: boolean } {
   return state.id === id ? state : { url: urls.get(id) ?? null, lost: false };
 }
 
+/** Every photo something still points at: in the planner, the notes, the books or the podcasts. */
+export const usedPhotos = (): Set<string> => new Set([
+  ...photoIds(useStore.getState()),
+  ...notes.use.getState().notes.flatMap((n) => n.photos ?? []).map((p) => p.id),
+  ...books.use.getState().books.flatMap((b) => [...(b.photos ?? []), ...(b.cover ? [b.cover] : [])]).map((p) => p.id),
+  ...podcasts.use.getState().shows.flatMap((s) => (s.cover ? [s.cover.id] : [])),
+]);
+
 /** Deletes photos nothing has pointed at for a month: long enough for an undo or an old backup to want them back.
     Each device clears what it holds itself, so one that no device kept is never found. That costs only space. */
 export async function sweep(removeFromAccount?: (id: string) => Promise<void>) {
-  const used = photoIds(useStore.getState());
+  await Promise.all([notes.ready, books.ready, podcasts.ready]); // before they are in, their photos would look unused
+  const used = usedPhotos();
   for (const id of await box.keys('photos')) {
     const kept = await box.get<Kept>('photos', id);
     if (!kept) continue;

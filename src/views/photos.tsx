@@ -1,5 +1,5 @@
 import { Camera, ChevronLeft, ChevronRight, ImagePlus, Undo2, X } from 'lucide-react';
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { num } from '../lib/dates';
 import { takeIn, usePhoto } from '../photos';
 import { useUi } from '../store';
@@ -14,8 +14,8 @@ export function Picture({ photo, className }: { photo: Photo; className?: string
 
 const pictures = (list?: FileList | null) => [...(list ?? [])].filter((f) => f.type.startsWith('image/'));
 
-/** The photos of one thing: pick, take, paste or drop. */
-export function Photos({ value = [], onChange }: { value?: Photo[]; onChange: (photos: Photo[] | undefined) => void }) {
+/** The photos of one thing: pick, take, paste or drop. `children` are more things to do, in the same line as adding one. */
+export function Photos({ value = [], onChange, children }: { value?: Photo[]; onChange: (photos: Photo[] | undefined) => void; children?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const pick = useRef<HTMLInputElement>(null);
   const shoot = useRef<HTMLInputElement>(null);
@@ -74,7 +74,7 @@ export function Photos({ value = [], onChange }: { value?: Photo[]; onChange: (p
   const undo = <button key="undo" className="shot add-shot" onClick={back}><Undo2 aria-hidden />رجّعها</button>;
 
   return (
-    <div className={`photos ${over ? 'over' : ''}`} ref={ref}>
+    <div className={`photos ${over ? 'over' : ''}`} data-n={value.length} ref={ref}>
       {value.map((p, i) => (
         <Fragment key={p.id}>
         {gone?.at === i && undo}
@@ -86,8 +86,11 @@ export function Photos({ value = [], onChange }: { value?: Photo[]; onChange: (p
       ))}
       {gone && gone.at >= value.length && undo}
       {busy > 0 && <span className="shot busy" role="status">عم تجهز…</span>}
+      <div className="photo-tools">
       <button className="shot add-shot" onClick={() => pick.current?.click()}><ImagePlus aria-hidden />صورة</button>
       {touch && <button className="shot add-shot" onClick={() => shoot.current?.click()}><Camera aria-hidden />صوّر</button>}
+      {children}
+      </div>
       <input ref={pick} type="file" accept="image/*" multiple hidden onChange={(e) => { void take(pictures(e.target.files)); e.target.value = ''; }} />
       <input ref={shoot} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void take(pictures(e.target.files)); e.target.value = ''; }} />
       {!touch && !value.length && <p className="muted">أو الصقها هون Ctrl V، أو اسحبها لهالنافذة.</p>}

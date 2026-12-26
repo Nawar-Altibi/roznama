@@ -37,6 +37,31 @@ service cloud.firestore {
         allow create, update: if isOwner() && isPhoto();
       }
 
+      // All the notes, all the books and all the podcasts: one compressed document each.
+      function isAside() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['v', 'rev', 'data', 'updatedAt'])
+          && d.v == 1
+          && d.rev is string && d.rev.size() <= 64
+          && d.data is bytes && d.data.size() <= 1000000
+          && d.updatedAt == request.time;
+      }
+
+      match /notes/all {
+        allow get: if isOwner();
+        allow create, update: if isOwner() && isAside();
+      }
+
+      match /books/all {
+        allow get: if isOwner();
+        allow create, update: if isOwner() && isAside();
+      }
+
+      match /podcasts/all {
+        allow get: if isOwner();
+        allow create, update: if isOwner() && isAside();
+      }
+
       // The last copy of Google's calendar, sent by the phone.
       match /feeds/google {
         function isFeed() {

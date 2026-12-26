@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { count, DAYS, num, todayISO, weekday, yearOf } from '../lib/dates';
-import { toast, useStore } from '../store';
+import { toast, undoable, useStore } from '../store';
 import { SignIn } from './account';
 import { areaColor, AutoText, DayToggles, Field } from '../ui';
 
@@ -27,7 +27,7 @@ export function Setup() {
   const still = useReducedMotion();
   const [step, setStep] = useState(0);
   const [first] = useState(!s.started);
-  const goals = s.goals.filter((g) => g.year === year);
+  const goals = s.goals.filter((g) => g.year === year && !g.month);
   const habits = s.habits.filter((h) => !h.archived);
 
   const finish = () => { useStore.setState({ started: true }); go(first ? '/' : `/year/${year}`, { replace: true }); };
@@ -51,10 +51,10 @@ export function Setup() {
       ),
     },
     {
-      title: 'مجالات حياتك',
+      title: 'جوانب حياتك',
       body: (
         <>
-          <p className="lead">كل هدف وعادة ومشروع إله مجال ولون، لتشوف وين عم يروح وقتك. عدّل الأسماء أو شيل يلي ما بيلزمك.</p>
+          <p className="lead">كل هدف وعادة ومشروع إله جانب ولون، لتشوف وين عم يروح وقتك. عدّل الأسماء أو شيل يلي ما بيلزمك.</p>
           <AreaList />
         </>
       ),
@@ -63,7 +63,7 @@ export function Setup() {
       title: `شو بدك تحقق بـ ${num(year)}؟`,
       body: (
         <>
-          <p className="lead">هدف أو هدفين بكل مجال بيكفّوا. اترك المجال فاضي إذا مو أولوية هالسنة.</p>
+          <p className="lead">هدف أو هدفين بكل جانب بيكفّوا. اترك الجانب فاضي إذا مو أولوية هالسنة.</p>
           {s.areas.map((a) => (
             <div key={a.id} className="setup-area" style={{ '--c': areaColor(a) } as CSSProperties}>
               <h3 className="area-head">{a.name}</h3>
@@ -154,12 +154,12 @@ export function AreaList() {
         {areas.map((a) => (
           <li key={a.id} style={{ '--c': areaColor(a) } as CSSProperties}>
             <button className="swatch" aria-label={`غيّر لون ${a.name}`} title="غيّر اللون" onClick={() => patch('areas', a.id, { color: (a.color + 1) % 6 })} />
-            <AutoText value={a.name} required maxLength={40} aria-label="اسم المجال" onSave={(name) => patch('areas', a.id, { name })} />
-            <button className="icon-btn" aria-label={`شيل ${a.name}`} onClick={() => remove('areas', a.id)}><X /></button>
+            <AutoText value={a.name} required maxLength={40} aria-label="اسم الجانب" onSave={(name) => patch('areas', a.id, { name })} />
+            <button className="icon-btn" aria-label={`شيل ${a.name}`} onClick={() => undoable(`انشال «${a.name}»`, () => remove('areas', a.id))}><X /></button>
           </li>
         ))}
       </ul>
-      <AddLine label="مجال جديد" onAdd={(name) => add('areas', { name, color: areas.length % 6 } as never)} />
+      <AddLine label="جانب جديد" onAdd={(name) => add('areas', { name, color: areas.length % 6 } as never)} />
     </>
   );
 }

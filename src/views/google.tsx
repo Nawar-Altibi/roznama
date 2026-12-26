@@ -8,6 +8,7 @@ import { useStore } from '../store';
 import { AreaPick, AutoText, Field, Sheet, useArea } from '../ui';
 import { ago } from './account';
 import { Photos } from './photos';
+import { goalName } from './plan';
 import { AlertPick } from './reminders';
 
 /** Text from Google, with its links working. */
@@ -42,11 +43,11 @@ export function EventSheet({ item, onClose }: { item: Item; onClose: () => void 
         </Field>
         <Field label="الهدف">
           <select className="input" value={item.goalId ?? ''} onChange={(e) => set({ goalId: e.target.value || undefined })}>
-            <option value="">بلا هدف</option>{goals.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
+            <option value="">بلا هدف</option>{goals.map((g) => <option key={g.id} value={g.id}>{goalName(g)}</option>)}
           </select>
         </Field>
       </div>
-      <Field label="المجال" group><AreaPick value={item.areaId ?? area?.id} onChange={(areaId) => set({ areaId })} /></Field>
+      <Field label="الجانب من حياتك" group><AreaPick value={item.areaId ?? area?.id} onChange={(areaId) => set({ areaId })} /></Field>
     </Sheet>
   );
 }

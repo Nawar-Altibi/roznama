@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Data, Goal, Habit, Item } from '../types';
 import { addMonths, count, fmtHijri, monthGrid, startOfWeek, yearElapsed } from './dates';
 import { parseQuick } from './parse';
-import { bestStreak, dayScore, goalPace, goalProgress, habitRate, layoutDay, occursOn, overdue, stepDone, streak, toggleStep } from './plan';
+import { bestStreak, byRank, dayScore, goalPace, goalProgress, goalSpan, habitRate, layoutDay, monthKey, occursOn, overdue, ranked, rankOf, reorder, stepDone, streak, toggleStep } from './plan';
 
 const today = '2026-12-24'; // Thursday
 const p = (s: string, projects: { id: string; title: string }[] = []) => parseQuick(s, today, 6, projects);
@@ -125,9 +125,53 @@ describe('plan', () => {
     expect(goalPace(g({ quarter: 2 }), '2027-01-01')).toBe(0);
     expect(goalPace(g({ quarter: 4 }), '2028-02-01')).toBe(1);
   });
+  it('gives a month\'s goal its own month', () => {
+    const g = (x: Partial<Goal> = {}): Goal => ({ id: 'g', title: 'g', year: 2027, month: 2, measure: 'tick', order: 0, ...x });
+    const d = { habits: [habit({ times: 1 })], logs: { h: { '2027-01-31': 1, '2027-02-01': 1, '2027-02-28': 1, '2027-03-01': 1 } } };
+    expect(monthKey(g())).toBe('2027-02');
+    expect(goalSpan(g())).toEqual(['2027-02-01', '2027-02-28']);
+    expect(goalSpan(g({ year: 2028 }))[1]).toBe('2028-02-29');
+    expect(goalSpan(g({ month: undefined }))).toEqual(['2027-01-01', '2027-12-31']);
+    expect(goalPace(g(), '2027-01-31')).toBe(0);
+    expect(goalPace(g(), '2027-02-14')).toBeCloseTo(0.5);
+    expect(goalPace(g(), '2027-03-01')).toBe(1);
+    expect(goalProgress(g(), d).ratio).toBe(0);
+    expect(goalProgress(g({ done: true }), d).ratio).toBe(1);
+    expect(goalProgress(g({ measure: 'habit', habitId: 'h', target: 4 }), d)).toMatchObject({ value: 2, ratio: 0.5 });
+  });
   it('puts overlapping blocks side by side', () => {
     const b = layoutDay([item({ id: 'a', time: '09:00', minutes: 120 }), item({ id: 'b', time: '10:00' }), item({ id: 'c', time: '12:00' })]);
     expect(b.map((x) => [x.item.id, x.lane, x.lanes])).toEqual([['a', 0, 2], ['b', 1, 2], ['c', 0, 1]]);
+  });
+});
+
+describe('order and priority', () => {
+  const at = (id: string, order: number, x: Partial<Item> = {}): Item => ({ id, kind: 'task', title: id, order, ...x });
+  const inOrder = (rows: Item[]) => [...rows].sort((a, b) => a.order - b.order).map((r) => r.id).join('');
+  it('moves a row between the others and leaves the rest of the lists alone', () => {
+    const rows = [at('a', 10), at('b', 20), at('x', 25), at('c', 30)];
+    const next = reorder(rows, ['c', 'a', 'b']);
+    expect(inOrder(next)).toBe('caxb');
+    expect(next[2]).toBe(rows[2]);
+    expect(next.map((r) => r.order).toSorted((a, b) => a - b)).toEqual([10, 20, 25, 30]);
+  });
+  it('tells apart rows made in the same instant, and passes over what is gone', () => {
+    expect(inOrder(reorder([at('a', 5), at('b', 5), at('c', 5)], ['b', 'gone', 'c', 'a']))).toBe('bca');
+  });
+  it('keeps the star as the highest priority', () => {
+    expect([at('a', 1, { star: true, priority: 3 }), at('b', 1, { priority: 2 }), at('c', 1)].map(rankOf)).toEqual([1, 2, 4]);
+    expect(rankOf(ranked(1))).toBe(1);
+    expect(ranked(3)).toEqual({ star: undefined, priority: 3 });
+  });
+  it('sorts by priority, and by hand within one', () => {
+    expect(byRank([at('a', 1), at('b', 2, { priority: 3 }), at('c', 3, { star: true }), at('d', 4, { priority: 3 })]).map((i) => i.id).join('')).toBe('cbda');
+  });
+  it('reads a priority in words', () => {
+    const p = (s: string) => parseQuick(s, today, 6);
+    expect(p('جهز العرض أولوية عالية')).toEqual({ title: 'جهز العرض', kind: 'task', star: true });
+    expect(p('رتب المكتب بكرا اولوية وسط')).toMatchObject({ title: 'رتب المكتب', priority: 2 });
+    expect(p('اغسل السيارة أولوية خفيفة')).toMatchObject({ title: 'اغسل السيارة', priority: 3 });
+    expect(p('اكتب أولوياتي')).toEqual({ title: 'اكتب أولوياتي', kind: 'task' });
   });
 });
 

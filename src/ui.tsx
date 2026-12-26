@@ -1,10 +1,12 @@
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Repeat2, Star, Sunrise, Trash2, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type HTMLAttributes, type PointerEvent, type ReactNode } from 'react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Flag, Plus, Repeat2, Sunrise, Trash2, X } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type HTMLAttributes, type PointerEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
 import type { Area, ISO, Item, Period, Step } from './types';
 import { addDays, addMonths, DAYS_SHORT, dayOf, fmtDay, fmtNear, fmtRange, fmtTime, MONTHS, monthGrid, monthOf, num, startOfWeek, todayISO, weekday, yearOf } from './lib/dates';
-import { areaOf, isDone, stepDone, toggleStep } from './lib/plan';
+import { areaOf, isDone, type Rank, ranked, rankOf, RANKS, stepDone, toggleStep } from './lib/plan';
+import { useSaid } from './sections';
+import { type Grip, Handle, Sorted, Sorter, useGrip } from './sort';
 import { Thumb } from './views/photos';
 import { deleteItem, linger, openSheet, undoable, useStore, useUi } from './store';
 
@@ -80,9 +82,10 @@ export function Top({ className = '', children }: { className?: string; children
 /** The screen's heading, its buttons, and the line under them. */
 export function Head({ title, sub, foot, back, children }: { title: ReactNode; sub?: ReactNode; foot?: ReactNode; back?: string; children?: ReactNode }) {
   const wide = useMedia(WIDE);
+  const said = useSaid(title);
   return (
     <Top>
-      <div className="top-line">
+      <div className="top-line" data-said={(said && !back) || undefined}>
         {back && !wide && <Link className="icon-btn" to={back} aria-label="رجوع"><ChevronRight /></Link>}
         <div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
         {children}
@@ -283,7 +286,13 @@ export function useHeld(items: Item[]): Item[] {
   })), [items, fresh]);
 }
 
-export function Row({ item, on, showDate, as: Tag = 'li', children }: { item: Item; on: ISO; showDate?: boolean; as?: 'li' | 'div'; children?: ReactNode }) {
+/** The four priorities, in one line. The highest is «أهم شي»: it leads its day. */
+export const RankPick = ({ item, onChange }: { item: Pick<Item, 'star' | 'priority'>; onChange: (change: Pick<Item, 'star' | 'priority'>) => void }) => (
+  <Choice label="الأولوية" value={rankOf(item)} onChange={(r) => onChange(ranked(r))} options={([4, 3, 2, 1] as Rank[]).map((r) => [r, RANKS[r]])} />
+);
+export const RankFlag = ({ rank }: { rank: Rank }) => (rank < 4 ? <Flag className="rank" data-rank={rank} aria-label={`أولوية ${RANKS[rank]}`} role="img" /> : null);
+
+export function Row({ item, on, showDate, as: Tag = 'li', grip, children }: { item: Item; on: ISO; showDate?: boolean; as?: 'li' | 'div'; grip?: Grip; children?: ReactNode }) {
   const toggle = useStore((s) => s.toggleItem);
   const project = useStore((s) => s.projects.find((p) => p.id === item.projectId));
   const area = useArea(item);
@@ -296,6 +305,7 @@ export function Row({ item, on, showDate, as: Tag = 'li', children }: { item: It
   const cls = `row ${done ? 'is-done' : ''} ${item.star ? 'is-star' : ''} ${item.steps?.length ? 'has-steps' : ''} ${fresh ? 'is-fresh' : ''}`;
   const inside = (
     <>
+      {wide && grip && <Handle grip={grip} label={item.title} />}
       {item.kind === 'task'
         ? <Tick on={done} onToggle={flip} label={`خلّصت: ${item.title}`} color={area && areaColor(area)} />
         : <i className="event-mark" style={{ background: color }} />}
@@ -312,25 +322,29 @@ export function Row({ item, on, showDate, as: Tag = 'li', children }: { item: It
         </span>
       </button>
       {!!item.photos?.length && <Thumb photos={item.photos} />}
-      {item.star && !done && <Star className="star" aria-label="مهمة" />}
+      {!done && <RankFlag rank={rankOf(item)} />}
       {children}
       {!item.google && <button className="icon-btn row-del" aria-label={`احذف: ${item.title}`} onClick={() => deleteItem(item, on)}><Trash2 /></button>}
       {!!item.steps?.length && <RowSteps item={item} on={on} />}
     </>
   );
-  if (wide || Tag === 'div' || item.google) return <Tag className={cls}>{inside}</Tag>;
-  return <Slide item={item} on={on} later={item.kind === 'task' && !item.repeat && !done} className={cls}>{inside}</Slide>;
+  const move = grip && { ref: grip.ref as never, style: grip.style, ...grip.on };
+  if (wide || Tag === 'div' || item.google) return <Tag className={`${cls} ${grip?.className ?? ''}`} {...move}>{inside}</Tag>;
+  return <Slide item={item} on={on} later={item.kind === 'task' && !item.repeat && !done} className={cls} grip={grip}>{inside}</Slide>;
 }
 
 /** A row on a phone slides under the finger: right throws it away, left leaves it for tomorrow. Both can be taken back. */
-function Slide({ item, on, later, className, children }: { item: Item; on: ISO; later: boolean; className: string; children: ReactNode }) {
+function Slide({ item, on, later, className, grip, children }: { item: Item; on: ISO; later: boolean; className: string; grip?: Grip; children: ReactNode }) {
   const li = useRef<HTMLLIElement>(null);
   const front = useRef<HTMLDivElement>(null);
   const today = useToday();
+  const place = grip?.ref;
+  const set = useCallback((el: HTMLLIElement | null) => { li.current = el; place?.(el); }, [place]);
   const FAR = 104;
   const ready = useRef(false);
   const drag = useDrag({
-    can: (axis, way) => axis === 'x' && (way === 1 || later),
+    // A row held long enough to be picked up is on its way to another place.
+    can: (axis, way) => axis === 'x' && (way === 1 || later) && !document.querySelector('.dragging'),
     move: (_, d) => {
       // Past the mark, or the way that has nothing in it, it pulls back.
       const x = d < 0 && !later ? d * 0.15 : Math.abs(d) > FAR ? Math.sign(d) * (FAR + (Math.abs(d) - FAR) * 0.45) : d;
@@ -356,7 +370,7 @@ function Slide({ item, on, later, className, children }: { item: Item; on: ISO; 
     },
   });
   return (
-    <li ref={li} className="slide-row" {...drag}>
+    <li ref={set} className={`slide-row ${grip?.className ?? ''}`} style={grip?.style} {...drag} {...grip?.on}>
       <span className="slide-del" aria-hidden><Trash2 />احذف</span>
       <span className="slide-later" aria-hidden><Sunrise />بكرا</span>
       <div ref={front} className={className}>{children}</div>
@@ -386,9 +400,17 @@ function RowSteps({ item, on }: { item: Item; on: ISO }) {
   );
 }
 
-/** A checklist to write and tick, inside a goal or a task. */
-export function StepList({ steps, isOn, onToggle, onChange, color, label }: {
-  steps: Step[]; isOn: (s: Step) => boolean; onToggle: (id: string) => void; onChange: (steps: Step[]) => void; color?: string; label: string;
+/** Its words are being edited in place, so it moves by its grip only. */
+function StepRow({ step, done, alone, children }: { step: Step; done: boolean; alone: boolean; children: ReactNode }) {
+  const grip = useGrip(step.id);
+  return <li ref={grip.ref} style={grip.style} className={`row ${done ? 'is-done' : ''} ${grip.className}`}>{!alone && <Handle grip={grip} label={step.title} />}{children}</li>;
+}
+
+/** A checklist to write, tick and put in order: inside a goal or a task, or a side of life. */
+export function StepList({ steps, isOn, onToggle, onChange, color, label, placeholder = `${label} جديدة…`, actions, bare }: {
+  steps: Step[]; isOn: (s: Step) => boolean; onToggle: (id: string) => void; onChange: (steps: Step[]) => void; color?: string; label: string; placeholder?: string; actions?: (s: Step) => ReactNode;
+  /** Without the line that adds to it. */
+  bare?: boolean;
 }) {
   const [text, setText] = useState('');
   const add = (e: FormEvent) => {
@@ -397,21 +419,30 @@ export function StepList({ steps, isOn, onToggle, onChange, color, label }: {
     onChange([...steps, { id: crypto.randomUUID(), title: text.trim(), done: false }]);
     setText('');
   };
+  const by = new Map(steps.map((s) => [s.id, s]));
   return (
     <div className="steps">
-      {steps.length > 0 && <ul>{steps.map((s) => (
-        <li key={s.id} className={`row ${isOn(s) ? 'is-done' : ''}`}>
-          <Tick on={isOn(s)} label={s.title} color={color} onToggle={() => onToggle(s.id)} />
-          <AutoText className="row-title" value={s.title} required aria-label={label} onSave={(title) => onChange(steps.map((x) => (x.id === s.id ? { ...x, title } : x)))} />
-          <button className="icon-btn" aria-label={`شيل: ${s.title}`} onClick={() => onChange(steps.filter((x) => x.id !== s.id))}><X /></button>
-        </li>
-      ))}</ul>}
-      <form className="quick" onSubmit={add}>
+      {steps.length > 0 && (
+        <Sorter lists={{ steps: steps.map((s) => s.id) }} onDrop={(_, __, ids) => onChange(ids.flatMap((id) => by.get(id) ?? []))}>
+          <ul><Sorted list="steps">{(id) => {
+            const s = by.get(id);
+            return s && (
+              <StepRow key={id} step={s} done={isOn(s)} alone={steps.length < 2}>
+                <Tick on={isOn(s)} label={s.title} color={color} onToggle={() => onToggle(s.id)} />
+                <AutoText className="row-title" value={s.title} required aria-label={label} onSave={(title) => onChange(steps.map((x) => (x.id === s.id ? { ...x, title } : x)))} />
+                {actions?.(s)}
+                <button className="icon-btn" aria-label={`شيل: ${s.title}`} onClick={() => onChange(steps.filter((x) => x.id !== s.id))}><X /></button>
+              </StepRow>
+            );
+          }}</Sorted></ul>
+        </Sorter>
+      )}
+      {!bare && <form className="quick" onSubmit={add}>
         <div className="quick-line">
-          <Plus aria-hidden /><input value={text} maxLength={160} onChange={(e) => setText(e.target.value)} placeholder={`${label} جديدة…`} aria-label={`${label} جديدة`} />
+          <Plus aria-hidden /><input value={text} maxLength={300} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label={`${label} جديدة`} />
           {text.trim() && <button className="btn small">ضيف</button>}
         </div>
-      </form>
+      </form>}
     </div>
   );
 }

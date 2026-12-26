@@ -108,9 +108,9 @@ export const fmtHijri = (iso: ISO): string => {
   return `${num(p.day)} ${p.month} ${num(p.year)}`;
 };
 
-/** Arabic counting: one thing, two things, 3–10 things, 11+ thing. */
+/** Arabic counting: one thing, two things, 3–10 things, 11+ thing. The «one» of a single thing is not said after a number. */
 export function count(n: number, one: string, two: string, few: string): string {
   if (n === 1) return one;
   if (n === 2) return two;
-  return `${num(n)} ${n % 100 >= 3 && n % 100 <= 10 ? few : one}`;
+  return `${num(n)} ${n % 100 >= 3 && n % 100 <= 10 ? few : one.replace(/ (وحدة|واحد)(?= |$)/, '')}`;
 }

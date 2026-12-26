@@ -11,10 +11,12 @@ import { App } from './app';
 import { startFeed } from './google';
 import { sweep } from './photos';
 import { useStore } from './store';
+import { keepFresh } from './update';
 
 // Ask the browser not to clear the planner when disk space runs low.
 void navigator.storage?.persist?.();
 
+keepFresh();
 startCloud();
 void startFeed();
 // Photos nothing points to any more. With an account, cloud.ts does this once everything has arrived.

@@ -28,10 +28,10 @@ export function eq(a: J, b: J): boolean {
   return x.length === Object.keys(b).length && x.every((k) => k in b && eq((a as Obj)[k], (b as Obj)[k]));
 }
 
-const ROWS = new Set(['items', 'projects', 'goals', 'habits', 'areas', 'steps', 'photos']);
+const ROWS = new Set(['items', 'projects', 'goals', 'habits', 'areas', 'steps', 'photos', 'lines']);
 const DAY_LISTS = new Set(['doneDays', 'skip']);
 
-function join(base: J, mine: J, theirs: J, lead: 'mine' | 'theirs', path: string[]): J {
+export function join(base: J, mine: J, theirs: J, lead: 'mine' | 'theirs', path: string[]): J {
   if (eq(mine, theirs) || eq(mine, base)) return theirs;
   if (eq(theirs, base)) return mine;
   // Both sides changed it.
@@ -53,13 +53,13 @@ function join(base: J, mine: J, theirs: J, lead: 'mine' | 'theirs', path: string
     return out;
   }
   if (typeof mine === 'number' && typeof theirs === 'number') {
-    if (path[0] === 'logs') return Math.max(mine, theirs);
+    if (path[0] === 'logs' || path.at(-2) === 'log') return Math.max(mine, theirs);
     if (key === 'current' && typeof base === 'number') return mine + theirs - base; // both added to it
   }
   return lead === 'mine' ? mine : theirs;
 }
 
-function joinRows(base: J, mine: J, theirs: J, lead: 'mine' | 'theirs', path: string[]): RowOf[] {
+export function joinRows(base: J, mine: J, theirs: J, lead: 'mine' | 'theirs', path: string[]): RowOf[] {
   const [b, m, t] = [base, mine, theirs].map((x) => new Map(((x as RowOf[] | undefined) ?? []).map((r) => [r.id, r])));
   // Their order, with rows only we have put back after the row they followed here.
   const ids = [...t.keys()];
